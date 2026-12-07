@@ -1,6 +1,6 @@
 import { Badge, Button, Group, Paper, Skeleton, Stack, Text, Title } from '@mantine/core'
 import { IconSparkles } from '@tabler/icons-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { acceptOffer, listItemOffers, rejectOffer } from '../api'
 import { notifyError, notifySuccess } from '../lib/errors'
 import { OFFER_STATUS_LABEL, formatDate, formatPrice } from '../lib/format'
@@ -23,8 +23,13 @@ export function OffersPanel({ item, onChanged }: OffersPanelProps) {
     if (concernsItem(event, item.id)) offers.reload()
   })
   const [busyId, setBusyId] = useState<string | null>(null)
+  // 送信中かどうかを、再描画を待たずに見る。busyId(state)だけだと、ボタンが押せなくなる再描画より前に届いた
+  // 2 回目のクリックで POST が 2 回出て、2 回目がサーバーの 409(もう返事をしています)になり、エラーが出ていた
+  const sending = useRef(false)
 
   const respond = async (offer: Offer, action: 'accept' | 'reject') => {
+    if (sending.current) return
+    sending.current = true
     setBusyId(offer.id)
     try {
       if (action === 'accept') {
@@ -39,6 +44,7 @@ export function OffersPanel({ item, onChanged }: OffersPanelProps) {
     } catch (error) {
       notifyError(error, '操作できませんでした')
     } finally {
+      sending.current = false
       setBusyId(null)
     }
   }
