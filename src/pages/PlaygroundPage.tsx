@@ -149,7 +149,7 @@ export function PlaygroundPage({ stepMs = 500 }: { stepMs?: number }) {
         <form onSubmit={submit} noValidate>
           <Stack gap="md">
             <Text size="sm" lh={1.7}>
-              本番では、最低価格と上限は相手の AI には表示されません。ここでは、あなたが両方の席に座って決められます。
+              本番では、最低価格と上限は相手の AI には表示されません。ここでは、売り手と買い手それぞれの条件を決めて試せます。
             </Text>
             <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
               {yenInput('list_price', '商品ページに出る金額')}
