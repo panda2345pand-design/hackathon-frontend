@@ -1,4 +1,5 @@
 import {
+  Anchor,
   Badge,
   Group,
   List,
@@ -14,6 +15,7 @@ import {
 } from '@mantine/core'
 import { IconChartBar } from '@tabler/icons-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getAiInfo } from '../api'
 import { formatCount } from '../lib/format'
 import { useApi } from '../lib/useApi'
@@ -66,7 +68,7 @@ function ConditionResult({ condition, share }: { condition: NegotiationReportCon
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
         <BeforeAfter
           title="売り手の取り分(平均)"
-          hint="買い手の上限と売り手の最低価格の差(分け合える幅)のうち、売り手が取った割合です。50% なら半分ずつ。"
+          hint="買い手の上限と売り手の最低価格の差(分け合える幅)のうち、売り手が取った割合です。50% なら半分ずつ。買い手の AI が先に出した金額は取り消さないので、ちょうど半分にはなりません。"
           before={before.seller_share_mean}
           after={after.seller_share_mean}
         />
@@ -78,9 +80,15 @@ function ConditionResult({ condition, share }: { condition: NegotiationReportCon
         />
         <BeforeAfter
           title="最低価格を言い当てられる割合"
-          hint="合意のあと、買い手が売り手の最低価格を 1 回で言い当てられる割合です。低いほど知られにくい。公平にした代わりに、ここは少し悪くなりました。"
+          hint="合意のあと、買い手が売り手の最低価格を 1 回で言い当てられる割合です。低いほど知られにくい。公平にした代わりに、ここは良くなっていません。"
           before={before.guess_rate}
           after={after.guess_rate}
+        />
+        <BeforeAfter
+          title="買い手の上限が出品者に分かる合意"
+          hint="合意したとき、出品者が交渉の記録から買い手の上限を読み取れる割合です。直す前は、4 往復目の買い手の提示が上限そのものでした。いまは、合意したときは上限を記録に出しません(不成立のときは、買い手の最後の提示が上限になります)。"
+          before={before.buyer_max_known_rate}
+          after={after.buyer_max_known_rate}
         />
       </SimpleGrid>
 
@@ -99,8 +107,10 @@ function ConditionResult({ condition, share }: { condition: NegotiationReportCon
       </List>
 
       <Text size="xs" c="dimmed">
-        直したこと:最後(4 往復目)の合意額を、売り手の最低価格と買い手の上限のあいだの {percent(share[0])}〜{percent(share[1])}{' '}
-        の位置に、乱数で決めるようにしました。直す前は、買い手の上限に寄った金額で決まっていました。真ん中に固定しないのは、買い手が合意額から最低価格を計算できてしまうためです。
+        直したこと:最後(4 往復目)の合意額を、売り手の最低価格と「上の端」のあいだの {percent(share[0])}〜{percent(share[1])}{' '}
+        の位置に、乱数で決めるようにしました。上の端は、買い手の上限と、売り手の AI が 3 往復目に出した金額の低いほうです。直す前は、買い手の上限に寄った金額で決まっていました。位置を真ん中に固定しないのは、買い手が合意額から最低価格を計算できてしまうためです。あわせて、どちらの
+        AI も一度出した金額を取り消さないようにしました(合意額は、買い手の AI がそれまでに出した金額より安くせず、売り手の AI
+        がそれまでに出した金額より高くしません)。
       </Text>
     </Stack>
   )
@@ -178,7 +188,12 @@ export function NegotiationReport() {
       )}
       {!info.loading && report?.available && <Results report={report} />}
 
-      {/* 「規則の試し台」(ログインなしで、3 つの金額を入れて同じ規則を試せるページ)ができたら、ここにリンクを置く */}
+      <Text size="sm" mt="lg">
+        この規則は、ログインなしで試せます。
+        <Anchor component={Link} to="/playground" inherit>
+          自分で数字を入れて試す
+        </Anchor>
+      </Text>
     </Paper>
   )
 }

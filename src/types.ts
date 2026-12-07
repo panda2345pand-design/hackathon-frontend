@@ -220,6 +220,8 @@ export interface NegotiationReportSide {
   guess_rate: number
   /** 合意のあと、買い手に残る有力な最低価格の候補の数(中央値) */
   likely_candidates: number
+  /** 合意したとき、出品者が交渉の記録から買い手の上限を読み取れる割合 */
+  buyer_max_known_rate: number
   /** 最低価格割れ・上限超えなど、安全に反した合意の件数 */
   unsafe: number
 }

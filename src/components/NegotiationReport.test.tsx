@@ -5,12 +5,13 @@ import { jsonResponse, mockFetch, renderPage } from '../test/helpers'
 import type { AiInfo, NegotiationReportCondition } from '../types'
 import { NegotiationReport } from './NegotiationReport'
 
-const side = (share: number, atMax: number, guess: number) => ({
+const side = (share: number, atMax: number, guess: number, known: number) => ({
   seller_share_mean: share,
   at_max_rate: atMax,
   at_floor_rate: 0,
   guess_rate: guess,
   likely_candidates: 4,
+  buyer_max_known_rate: known,
   unsafe: 0,
 })
 
@@ -21,8 +22,8 @@ const SAMPLE: NegotiationReportCondition = {
   runs: 10000,
   feasible: 5464,
   agreed: 5464,
-  before: side(0.811, 0.431, 0.366),
-  after: side(0.483, 0.137, 0.452),
+  before: side(0.811, 0.431, 0.366, 0.879),
+  after: side(0.52, 0.137, 0.426, 0),
   probing: { after_1_no_deal: 0.407, after_5_no_deals: 0.735, seed_known: 0.917 },
 }
 const WIDE: NegotiationReportCondition = {
@@ -32,8 +33,8 @@ const WIDE: NegotiationReportCondition = {
   assumption: '最低価格は出品価格の 60〜100%、買い手の上限は 50〜100% のどこか',
   feasible: 3992,
   agreed: 3992,
-  before: side(0.794, 0.343, 0.268),
-  after: side(0.527, 0.082, 0.334),
+  before: side(0.794, 0.343, 0.268, 0.736),
+  after: side(0.644, 0.131, 0.274, 0.07),
 }
 
 const INFO: AiInfo = {
@@ -61,21 +62,28 @@ describe('NegotiationReport(AI 交渉の成績表)', () => {
 
     const share = await screen.findByRole('group', { name: '売り手の取り分(平均)' })
     expect(within(share).getByRole('progressbar', { name: '直す前 81%' })).toHaveAttribute('aria-valuenow', '81')
-    expect(within(share).getByRole('progressbar', { name: '直した後 48%' })).toHaveAttribute('aria-valuenow', '48')
+    expect(within(share).getByRole('progressbar', { name: '直した後 52%' })).toHaveAttribute('aria-valuenow', '52')
     const atMax = screen.getByRole('group', { name: '買い手の上限ちょうどの合意' })
     expect(within(atMax).getByText('43%')).toBeInTheDocument()
     expect(within(atMax).getByText('14%')).toBeInTheDocument()
     // 悪くなった数字(最低価格を言い当てられる割合)も隠さない
     const guess = screen.getByRole('group', { name: '最低価格を言い当てられる割合' })
     expect(within(guess).getByRole('progressbar', { name: '直す前 37%' })).toBeInTheDocument()
-    expect(within(guess).getByRole('progressbar', { name: '直した後 45%' })).toBeInTheDocument()
+    expect(within(guess).getByRole('progressbar', { name: '直した後 43%' })).toBeInTheDocument()
+    // 買い手の上限が出品者に分かる合意(直す前は 4 往復目の提示が上限そのものだった)
+    const known = screen.getByRole('group', { name: '買い手の上限が出品者に分かる合意' })
+    expect(within(known).getByRole('progressbar', { name: '直す前 88%' })).toBeInTheDocument()
+    expect(within(known).getByRole('progressbar', { name: '直した後 0%' })).toBeInTheDocument()
 
     expect(screen.getByText(/10,000 回ずつ/)).toBeInTheDocument()
     expect(screen.getByText(/仮定:最低価格は出品価格の 80〜92%/)).toBeInTheDocument()
     expect(screen.getByText(/直す前 0 件、直した後 0 件/)).toBeInTheDocument()
     expect(screen.getByText(/金額が折り合う 5,464 組のうち、合意したのは 5,464 組/)).toBeInTheDocument()
     expect(screen.getByText(/1 回で 41%、5 回くり返すと 74%/)).toBeInTheDocument()
-    expect(screen.getByText(/15%〜85% の位置/)).toBeInTheDocument()
+    expect(screen.getByText(/「上の端」のあいだの 15%〜85% の位置/)).toBeInTheDocument()
+    expect(screen.getByText(/一度出した金額を取り消さない/)).toBeInTheDocument()
+    // 試し台(ログインなしで同じ規則を試せるページ)へのリンク
+    expect(screen.getByRole('link', { name: '自分で数字を入れて試す' })).toHaveAttribute('href', '/playground')
   })
 
   it('仮定を切り替えると、その仮定の数字になる', async () => {
@@ -86,7 +94,7 @@ describe('NegotiationReport(AI 交渉の成績表)', () => {
 
     const share = screen.getByRole('group', { name: '売り手の取り分(平均)' })
     expect(within(share).getByRole('progressbar', { name: '直す前 79%' })).toBeInTheDocument()
-    expect(within(share).getByRole('progressbar', { name: '直した後 53%' })).toBeInTheDocument()
+    expect(within(share).getByRole('progressbar', { name: '直した後 64%' })).toBeInTheDocument()
     expect(screen.getByText(/仮定:最低価格は出品価格の 60〜100%/)).toBeInTheDocument()
   })
 

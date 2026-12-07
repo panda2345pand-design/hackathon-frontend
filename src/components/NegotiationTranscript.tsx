@@ -4,6 +4,17 @@ import type { NegotiationRound } from '../types'
 
 type Side = 'buyer' | 'seller'
 
+/** 最後の往復(サーバーの規則の往復の数と同じ) */
+const LAST_ROUND = 4
+
+/**
+ * 最後の往復で合意した記録か。この往復の金額だけは、2 つの AI の歩み寄りではなく規則が決める
+ * (買い手の AI がその金額を出し、売り手の AI が同じ金額で受ける形で記録される)。不成立の記録では金額が違うので false。
+ */
+function settledByRule(round: NegotiationRound): boolean {
+  return round.round === LAST_ROUND && round.buyer_offer === round.seller_ask
+}
+
 interface NegotiationTranscriptProps {
   rounds: NegotiationRound[]
   /** 見ている人。自分側の AI を右、相手側の AI を左に出す */
@@ -22,7 +33,15 @@ const NAMES: Record<Side, Record<Side, string>> = {
 function toBubbles(rounds: NegotiationRound[]) {
   return rounds.flatMap((r) => [
     { key: `${r.round}-buyer`, round: r.round, side: 'buyer' as const, amount: r.buyer_offer, message: r.buyer_message },
-    { key: `${r.round}-seller`, round: r.round, side: 'seller' as const, amount: r.seller_ask, message: r.seller_message },
+    {
+      key: `${r.round}-seller`,
+      round: r.round,
+      side: 'seller' as const,
+      amount: r.seller_ask,
+      message: r.seller_message,
+      // 売り手の吹き出しの下に「規則が決めた」と添えるか
+      ruleNote: settledByRule(r),
+    },
   ])
 }
 
@@ -34,6 +53,7 @@ function toBubbles(rounds: NegotiationRound[]) {
  * - 自分の AI = 右側の灰色の吹き出し、金額は緑
  * - 相手の AI = 左側。吹き出しの面は付けず、インク色の丸いマークを先頭に置く
  * - 「1 往復目」の区切り = 線を引かず、中央に小さな文字だけ
+ * - 最後(4 往復目)で合意した記録には、その下に同じ小さな文字で「最後の往復の金額は規則が決めました」と添える
  */
 export function NegotiationTranscript({ rounds, viewer, visibleCount }: NegotiationTranscriptProps) {
   const bubbles = toBubbles(rounds).slice(0, visibleCount ?? Number.POSITIVE_INFINITY)
@@ -61,6 +81,11 @@ export function NegotiationTranscript({ rounds, viewer, visibleCount }: Negotiat
               {!mine && <span className="ng-agent" aria-hidden />}
               {body}
             </div>
+            {'ruleNote' in bubble && bubble.ruleNote && (
+              <div className="ng-day nego-bubble" role="note">
+                最後の往復の金額は規則が決めました
+              </div>
+            )}
           </Stack>
         )
       })}
