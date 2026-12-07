@@ -39,7 +39,7 @@ describe('PlaygroundPage(規則の試し台)', () => {
     renderPage(<App />, '/playground', signedOut)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'AI 交渉の試し台' })).toBeInTheDocument()
-    expect(screen.getByText(/最低価格と上限は相手の AI には表示されません/)).toBeInTheDocument()
+    expect(screen.getByText(/売り手の最低価格は、買い手に表示されません/)).toBeInTheDocument()
 
     const user = userEvent.setup()
     const max = screen.getByLabelText(/買い手の上限/)

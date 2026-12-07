@@ -110,6 +110,8 @@ describe('AutoNegotiateModal', () => {
     const input = await screen.findByLabelText(/出せる上限/)
     expect(input).toHaveValue('¥5,800')
     expect(screen.getByText(/最大 4 往復/)).toBeInTheDocument()
+    // 上限が出品者に見えるときがあることを、はじめから書いておく
+    expect(screen.getByText(/不成立のときや、上限が出品価格の7割以下のときは、最後の提示として表示されます/)).toBeInTheDocument()
     expect(screen.getByText('AI の適正価格の目安:¥5,600')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'この金額を上限にする' }))
@@ -201,6 +203,8 @@ describe('AutoNegotiateModal', () => {
     expect(screen.getByText(NO_DEAL.rule)).toBeInTheDocument()
     expect(screen.getByText('AI 未接続(定型文)')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'この金額で購入する' })).not.toBeInTheDocument()
+    // 不成立のときは、最後の提示が上限そのもの。「表示されません」とは書かない
+    expect(screen.getByText('あなたの上限:¥3,000(この金額は、あなたの提示として出品者にも表示されています)')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '上限を変えてもう一度' }))
 
