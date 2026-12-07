@@ -1,6 +1,5 @@
 import {
   Alert,
-  Anchor,
   Button,
   Group,
   NativeSelect,
@@ -21,6 +20,7 @@ import { AiSourceBadge } from '../components/AiSourceBadge'
 import { ImagePicker } from '../components/ImagePicker'
 import { PriceEstimatePanel } from '../components/PriceEstimatePanel'
 import { notifyError, notifySuccess } from '../lib/errors'
+import { floorOptions } from '../lib/floorOptions'
 import { formatPrice, parseYen } from '../lib/format'
 import { categoryLabel, conditionLabel } from '../lib/labels'
 import { useApi } from '../lib/useApi'
@@ -108,6 +108,7 @@ export function SellPage() {
   const [submitting, setSubmitting] = useState(false)
   const [prohibited, setProhibited] = useState<string | null>(null)
   const prohibitedRef = useRef<HTMLDivElement>(null)
+  const priceRef = useRef<HTMLDivElement>(null)
 
   // 出品禁止の理由が出たら、見える位置まで動かして読み上げ位置も合わせる
   useEffect(() => {
@@ -149,10 +150,12 @@ export function SellPage() {
     setDescribeSource(null)
   }
 
-  const askPrice = async () => {
+  /** scroll: 画面の上のほう(写真の欄)から呼んだとき、結果が見える位置まで動かす */
+  const askPrice = async ({ scroll = false } = {}) => {
     const input = aiInput()
     if (!input) return
     setPricing(true)
+    if (scroll) priceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     try {
       setEstimate(await aiPrice(input))
     } catch (error) {
@@ -255,11 +258,12 @@ export function SellPage() {
   }
 
   const predicted = estimate?.available ? estimate.predicted_price : null
-  // 最低価格の案: AI の目安の幅の下の端。ただし価格より高くはしない(最低価格は価格以下という決まりのため)
+  // 最低価格の候補(低め/ふつう/高め)。どれも価格以下(最低価格は価格以下という決まりのため)
   const typedPrice = parseYen(form.values.price)
-  const estimateLow = estimate?.available ? estimate.low : null
-  const minPriceSuggestion =
-    estimateLow !== null && estimateLow >= 1 ? Math.round(Math.min(estimateLow, typedPrice ?? estimateLow)) : null
+  const floorCandidates = floorOptions(estimate, typedPrice)
+  const typedMinPrice = parseYen(form.values.min_price)
+  // 写真から入れたあと、そのまま価格の目安へ進めるか(AI に渡す 3 項目がそろっているか)
+  const readyForPrice = AI_FIELDS.every((field) => form.values[field].trim() !== '')
   const pendingLabels = photoFill
     ? PHOTO_FIELDS.filter(([field]) => photoFill.pending[field] !== undefined).map(([, label]) => label)
     : []
@@ -355,6 +359,16 @@ export function SellPage() {
                             AI の案で上書きする
                           </Button>
                         )}
+                        {photoFill.filled.length > 0 && readyForPrice && (
+                          <Button
+                            size="xs"
+                            onClick={() => askPrice({ scroll: true })}
+                            loading={pricing}
+                            leftSection={<IconSparkles size={14} aria-hidden />}
+                          >
+                            続けて価格の目安を見る
+                          </Button>
+                        )}
                         {photoFill.filled.length > 0 && (
                           <Button variant="subtle" color="gray" size="xs" onClick={undoPhotoFill}>
                             入力を元に戻す
@@ -425,7 +439,7 @@ export function SellPage() {
               </Group>
             </div>
 
-            <div>
+            <div ref={priceRef} style={{ scrollMarginTop: 80 }}>
               <Group align="flex-end" gap="sm">
                 <NumberInput
                   label="価格(円)"
@@ -442,7 +456,7 @@ export function SellPage() {
                 />
                 <Button
                   variant="light"
-                  onClick={askPrice}
+                  onClick={() => askPrice()}
                   loading={pricing}
                   leftSection={<IconSparkles size={16} aria-hidden />}
                 >
@@ -488,21 +502,40 @@ export function SellPage() {
                 maw={260}
                 {...form.getInputProps('min_price')}
               />
-              {minPriceSuggestion !== null && (
+              {predicted !== null && typedPrice === null && (
                 <Text size="xs" c="dimmed" mt={6}>
-                  迷ったら:
-                  <Anchor
-                    component="button"
-                    type="button"
-                    inherit
-                    onClick={() => {
-                      form.setFieldValue('min_price', minPriceSuggestion)
-                      form.clearFieldError('min_price')
-                    }}
-                  >
-                    AI の目安の下限 {formatPrice(minPriceSuggestion)} を入れる
-                  </Anchor>
+                  価格を入力すると、AI の目安から最低価格の候補を出します。
                 </Text>
+              )}
+              {floorCandidates.length > 0 && (
+                <Stack gap={6} mt="sm" role="group" aria-label="最低価格の候補">
+                  <Text size="xs" fw={500} c="dimmed">
+                    迷ったら、AI の目安をもとにした候補から選べます(選ぶと最低価格に入ります)
+                  </Text>
+                  {/* 理由の幅が足りないとき(スマホで、まとめた候補の名前が長いとき)は、理由をボタンの下に回す */}
+                  {floorCandidates.map((option) => (
+                    <Group key={option.strategies.join('-')} gap="sm" wrap="wrap" align="flex-start">
+                      <Button
+                        size="xs"
+                        variant={typedMinPrice === option.amount ? 'filled' : 'default'}
+                        aria-pressed={typedMinPrice === option.amount}
+                        style={{ flex: '0 0 auto', minWidth: 136 }}
+                        onClick={() => {
+                          form.setFieldValue('min_price', option.amount)
+                          form.clearFieldError('min_price')
+                        }}
+                      >
+                        {option.label} {formatPrice(option.amount)}
+                      </Button>
+                      <Text size="xs" c="dimmed" lh={1.5} pt={4} style={{ flex: '1 1 160px', minWidth: 0 }}>
+                        {option.reason}
+                      </Text>
+                    </Group>
+                  ))}
+                  <Text size="xs" c="dimmed">
+                    米国のフリマのデータで学習したモデルの予測です。日本の相場を反映しているとは限らず、売れる保証もありません。
+                  </Text>
+                </Stack>
               )}
             </div>
 
