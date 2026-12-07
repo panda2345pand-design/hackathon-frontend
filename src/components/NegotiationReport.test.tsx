@@ -5,7 +5,7 @@ import { jsonResponse, mockFetch, renderPage } from '../test/helpers'
 import type { AiInfo, NegotiationReportCondition } from '../types'
 import { NegotiationReport } from './NegotiationReport'
 
-// バックエンドの models_ml/negotiation_sim.json(2026-12-08 に測った数字)と同じ値
+// バックエンドの models_ml/negotiation_sim.json(2026-12-07 の夜に測った数字)と同じ値
 const SAMPLE: NegotiationReportCondition = {
   key: 'sample',
   label: 'ふつうの出品',
@@ -16,18 +16,18 @@ const SAMPLE: NegotiationReportCondition = {
   unsafe: 0,
   buyer_saving_mean: 0.036,
   discount_mean: 0.126,
-  seller_gain_mean: 0.03,
-  seller_share_mean: 0.452,
+  seller_gain_mean: 0.029,
+  seller_share_mean: 0.448,
   at_max_rate: 0.143,
-  at_floor_rate: 0.133,
-  one_sided_rate: 0.072,
+  at_floor_rate: 0.134,
+  one_sided_rate: 0.073,
   lowball: [
     { cut: 0, no_deal_rate: 0, gain_mean: 0.036, gain_when_agreed_mean: 0.036 },
     { cut: 0.05, no_deal_rate: 0.426, gain_mean: 0.045, gain_when_agreed_mean: 0.078 },
     { cut: 0.1, no_deal_rate: 0.755, gain_mean: 0.029, gain_when_agreed_mean: 0.118 },
   ],
-  still_rate: 0.058,
-  guess_rate: 0.448,
+  still_rate: 0.057,
+  guess_rate: 0.439,
   buyer_max_known_rate: 0,
   probing: { after_1_no_deal: 0.413, after_5_no_deals: 0.74 },
 }
@@ -41,8 +41,8 @@ const WIDE: NegotiationReportCondition = {
   buyer_saving_mean: 0.059,
   discount_mean: 0.199,
   seller_gain_mean: 0.099,
-  seller_share_mean: 0.549,
-  one_sided_rate: 0.071,
+  seller_share_mean: 0.545,
+  one_sided_rate: 0.072,
 }
 
 const INFO: AiInfo = {
@@ -75,7 +75,7 @@ describe('NegotiationReport(AI に任せると、買い手と売り手にどん�
     expect(within(buyer).getByText(/上限を超えて払った合意は 0 件/)).toBeInTheDocument()
 
     const seller = screen.getByRole('group', { name: '売り手の得' })
-    expect(within(seller).getByText('3.0%')).toBeInTheDocument()
+    expect(within(seller).getByText('2.9%')).toBeInTheDocument()
     expect(within(seller).getByText(/最低価格より平均でこれだけ高く売れています/)).toBeInTheDocument()
     expect(within(seller).getByText(/例:最低価格が ¥4,000 なら、約 ¥120 高く/)).toBeInTheDocument()
     expect(within(seller).getByText(/最低価格を割って売った合意は 0 件/)).toBeInTheDocument()

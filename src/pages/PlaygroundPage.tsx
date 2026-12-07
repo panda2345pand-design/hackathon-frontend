@@ -25,7 +25,7 @@ const LABELS: Record<Field, string> = {
 /**
  * 見本の数字。デモで入力の手間を省くため(どちらの結果になるかは「上限 >= 最低価格」だけで決まる)。
  * 「不成立になる例」は、両方が歩み寄って近づくが、あと少し(¥300)届かない数字にしてある
- * (2026-12-08 までは上限 ¥3,500 で、買い手が 4 往復とも ¥3,500 のままだった)
+ * (2026-12-07 の夜までは上限 ¥3,500 で、買い手が 4 往復とも ¥3,500 のままだった)
  */
 const SAMPLES: { label: string; values: NegotiationPreviewInput }[] = [
   { label: '合意する例', values: { list_price: 5000, min_price: 4000, max_price: 4500 } },
