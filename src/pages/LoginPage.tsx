@@ -66,11 +66,11 @@ export function LoginPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (needsName && !name.trim()) {
-      setError('表示名を入れてください')
+      setError('表示名を入力してください')
       return
     }
     if (mode === 'firebase' && (!email.trim() || !password)) {
-      setError('メールアドレスとパスワードを入れてください')
+      setError('メールアドレスとパスワードを入力してください')
       return
     }
     setError(null)

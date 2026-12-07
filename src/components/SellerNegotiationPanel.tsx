@@ -45,7 +45,7 @@ function MinPriceEditor({ item, onItemChanged }: SellerNegotiationPanelProps) {
     event.preventDefault()
     const value = parseYen(input)
     if (value === null) {
-      setError('最低価格を 1 円以上の整数で入れてください')
+      setError('最低価格を 1 円以上の整数で入力してください')
       return
     }
     if (value > item.price) {
@@ -88,7 +88,7 @@ function MinPriceEditor({ item, onItemChanged }: SellerNegotiationPanelProps) {
           <Stack gap="sm">
             <NumberInput
               label="AI 交渉の最低価格(円)"
-              description={`出品価格 ${formatPrice(item.price)} 以下で入れてください`}
+              description={`出品価格 ${formatPrice(item.price)} 以下で入力してください`}
               value={input}
               onChange={setInput}
               error={error}
@@ -121,7 +121,7 @@ function MinPriceEditor({ item, onItemChanged }: SellerNegotiationPanelProps) {
         <IconLock size={14} style={{ flexShrink: 0, marginTop: 3 }} aria-hidden />
         <Text size="xs">
           {current !== null
-            ? 'この金額は買い手には見えません。これより安くは、あなたの AI が合意しません。'
+            ? 'この金額は買い手には見えません。あなたの AI は、これより安い金額では合意しません。'
             : '設定すると、買い手の AI との交渉をあなたの AI が代わりに行います。この金額は買い手には見えません。'}
         </Text>
       </Group>

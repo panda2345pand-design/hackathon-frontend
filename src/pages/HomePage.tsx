@@ -262,7 +262,7 @@ export function HomePage() {
             description={
               hasFilter
                 ? 'キーワードを短くするか、カテゴリや AI ジャンルを外してみてください。'
-                : '最初の 1 点を出品してみませんか。AI が説明文と価格の目安を手伝います。'
+                : '最初の 1 点を出品してみませんか。AI が説明文の下書きと価格の目安を用意します。'
             }
             action={
               hasFilter ? (

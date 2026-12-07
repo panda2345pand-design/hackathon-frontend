@@ -62,7 +62,7 @@ export function ImagePicker({ image, onChange, children }: ImagePickerProps) {
   return (
     <Input.Wrapper
       label="商品の写真(任意)"
-      description="写真が無くても出品できます(カテゴリのアイコンが表示されます)"
+      description="写真がなくても出品できます(カテゴリのアイコンが表示されます)"
       error={error}
       // エラーは、読み上げソフトにもすぐ伝える
       errorProps={{ role: 'alert' }}
@@ -85,7 +85,7 @@ export function ImagePicker({ image, onChange, children }: ImagePickerProps) {
           <Stack align="center" justify="center" gap="xs" mih={PREVIEW_SIZE} role="status">
             <Loader size="sm" />
             <Text size="sm" c="dimmed">
-              写真を小さくして送っています…
+              写真を縮小してアップロードしています…
             </Text>
           </Stack>
         ) : image ? (

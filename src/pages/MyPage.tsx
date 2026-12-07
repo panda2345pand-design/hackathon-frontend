@@ -46,7 +46,7 @@ function MyItems() {
           <EmptyState
             icon={IconTag}
             title="まだ出品していません"
-            description="AI が説明文と価格の目安を手伝うので、数分で出品できます。"
+            description="AI が説明文の下書きと価格の目安を用意します。"
             action={
               <Button component={Link} to="/sell">
                 出品する
@@ -150,7 +150,7 @@ function MyOffers() {
                   {offer.status === 'accepted' && (
                     <Group justify="flex-end" mt="sm">
                       <Button component={Link} to={`/items/${offer.item_id}`} size="xs">
-                        この金額で購入にすすむ
+                        この金額で購入に進む
                       </Button>
                     </Group>
                   )}

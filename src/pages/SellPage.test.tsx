@@ -82,8 +82,8 @@ describe('SellPage', () => {
     await screen.findByRole('option', { name: '家電' })
     await user.click(screen.getByRole('button', { name: '出品する' }))
 
-    expect(await screen.findByText('商品名を入れてください')).toBeInTheDocument()
-    expect(screen.getByText('価格を 1 円以上の整数で入れてください')).toBeInTheDocument()
+    expect(await screen.findByText('商品名を入力してください')).toBeInTheDocument()
+    expect(screen.getByText('価格を 1 円以上の整数で入力してください')).toBeInTheDocument()
     expect(calls.some((c) => c.key === 'POST /items')).toBe(false)
   })
 

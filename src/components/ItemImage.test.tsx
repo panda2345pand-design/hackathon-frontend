@@ -9,6 +9,6 @@ describe('ItemImage', () => {
 
     fireEvent.error(screen.getByRole('img', { name: '植木鉢' }))
 
-    expect(screen.getByRole('img', { name: '植木鉢(写真なし・ガーデン・屋外)' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '植木鉢(写真なし・ガーデン・屋外用品)' })).toBeInTheDocument()
   })
 })

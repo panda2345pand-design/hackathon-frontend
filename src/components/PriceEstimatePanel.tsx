@@ -163,7 +163,7 @@ export function PriceEstimatePanel({
             <Accordion.Item value="accuracy" style={{ borderBottom: 0 }}>
               <Accordion.Control px={0}>
                 <Text size="sm" fw={500}>
-                  このAIの精度
+                  この AI の精度
                 </Text>
               </Accordion.Control>
               <Accordion.Panel>
@@ -173,7 +173,7 @@ export function PriceEstimatePanel({
                     平均的な誤差(MAE):{model.mae === null ? '—' : `約 ${formatPrice(model.mae)}`}
                   </List.Item>
                   <List.Item>
-                    決定係数(R²):{model.r2 === null ? '—' : model.r2.toFixed(2)}(1 に近いほど当たる)
+                    決定係数(R²):{model.r2 === null ? '—' : model.r2.toFixed(2)}(1 に近いほど精度が高い)
                   </List.Item>
                   <List.Item>学習に使った商品:{formatCount(model.trained_rows)} 件</List.Item>
                 </List>

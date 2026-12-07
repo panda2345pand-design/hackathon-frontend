@@ -208,7 +208,7 @@ function ItemDetailView({ id }: { id: string }) {
       <Anchor component={Link} to="/" size="sm" c="dimmed">
         <Group gap={4} component="span" display="inline-flex">
           <IconArrowLeft size={14} aria-hidden />
-          一覧にもどる
+          一覧に戻る
         </Group>
       </Anchor>
 

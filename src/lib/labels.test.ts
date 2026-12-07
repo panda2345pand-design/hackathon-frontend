@@ -52,7 +52,7 @@ describe('categoryLabel', () => {
 
 describe('conditionLabel', () => {
   it('5 つの状態をすべて日本語にする', () => {
-    expect(API_CONDITIONS.map(conditionLabel)).toEqual(['新品', '未使用に近い', '良い', 'やや傷あり', '悪い'])
+    expect(API_CONDITIONS.map(conditionLabel)).toEqual(['新品', '未使用に近い', '目立った傷や汚れなし', 'やや傷や汚れあり', '全体的に状態が悪い'])
   })
 
   it('大文字・小文字が違っても引け、知らない値はそのまま返す', () => {
@@ -73,7 +73,7 @@ describe('clusterLabel', () => {
 
 describe('basisValueLabel', () => {
   it('カテゴリと状態の値だけ日本語にする', () => {
-    expect(basisValueLabel('カテゴリ', 'Garden & Outdoor')).toBe('ガーデン・屋外')
+    expect(basisValueLabel('カテゴリ', 'Garden & Outdoor')).toBe('ガーデン・屋外用品')
     expect(basisValueLabel('状態', 'Like new')).toBe('未使用に近い')
   })
 

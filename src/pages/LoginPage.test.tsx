@@ -52,7 +52,7 @@ describe('LoginPage(firebase モード)', () => {
 
     await user.click(screen.getByRole('button', { name: 'ログイン' }))
 
-    expect(screen.getByRole('alert')).toHaveTextContent('メールアドレスとパスワードを入れてください')
+    expect(screen.getByRole('alert')).toHaveTextContent('メールアドレスとパスワードを入力してください')
     expect(signInWithEmail).not.toHaveBeenCalled()
   })
 
@@ -65,7 +65,7 @@ describe('LoginPage(firebase モード)', () => {
     await user.type(passwordInput(), 'secret123')
     await user.click(screen.getByRole('button', { name: '登録してはじめる' }))
 
-    expect(screen.getByRole('alert')).toHaveTextContent('表示名を入れてください')
+    expect(screen.getByRole('alert')).toHaveTextContent('表示名を入力してください')
     expect(signUpWithEmail).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('radio', { name: 'ログイン' }))
@@ -132,7 +132,7 @@ describe('LoginPage(dev モード)', () => {
     expect(screen.queryByRole('radio', { name: '新規登録' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'ログイン' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('表示名を入れてください')
+    expect(screen.getByRole('alert')).toHaveTextContent('表示名を入力してください')
     expect(signInDev).not.toHaveBeenCalled()
 
     await user.type(screen.getByLabelText(/表示名/), 'たろう')

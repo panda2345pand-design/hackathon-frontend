@@ -142,7 +142,7 @@ describe('AutoNegotiateModal', () => {
     expect(screen.getByText('合意')).toBeInTheDocument()
     expect(screen.getByText('¥5,800')).toBeInTheDocument()
     expect(screen.getByText('出品価格 ¥6,500 より ¥700 安い(11% 引き)')).toBeInTheDocument()
-    expect(screen.getByText('あなたの上限:¥6,000(上限としては出品者に表示されません)')).toBeInTheDocument()
+    expect(screen.getByText('あなたの上限:¥6,000(出品者には表示されません)')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'すべて表示' })).not.toBeInTheDocument()
 
     expect(calls.find((c) => c.key === 'POST /items/i1/auto-negotiate')?.body).toEqual({ max_price: 6000 })
@@ -226,7 +226,7 @@ describe('AutoNegotiateModal', () => {
     await user.clear(await screen.findByLabelText(/出せる上限/))
     await start(user)
 
-    expect(screen.getByText('出せる上限を 1 円以上の整数で入れてください')).toBeInTheDocument()
+    expect(screen.getByText('出せる上限を 1 円以上の整数で入力してください')).toBeInTheDocument()
     expect(calls).toHaveLength(0)
   })
 
@@ -234,7 +234,7 @@ describe('AutoNegotiateModal', () => {
     [403, 'own_item', '自分の商品です'],
     [409, 'sold_out', '売り切れました'],
     [409, 'auto_negotiation_disabled', 'AI 交渉を受け付けていません'],
-    [429, 'too_many_negotiations', 'AI 交渉の回数の上限です'],
+    [429, 'too_many_negotiations', 'AI 交渉回数の上限に達しました'],
   ])('エラー %i %s のとき「%s」と出し、入力はそのまま残す', async (status, code, title) => {
     const user = userEvent.setup()
     mockFetch({
@@ -263,7 +263,7 @@ describe('AutoNegotiateModal', () => {
 
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText('すでに合意しています')).toBeInTheDocument()
-    await user.click(within(alert).getByRole('button', { name: '合意した金額で購入にすすむ' }))
+    await user.click(within(alert).getByRole('button', { name: '合意した金額で購入に進む' }))
     expect(onPurchase).toHaveBeenCalledTimes(1)
   })
 

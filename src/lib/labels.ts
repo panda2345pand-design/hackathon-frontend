@@ -17,7 +17,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   'Sports & outdoors': 'スポーツ・アウトドア',
   Handmade: 'ハンドメイド',
   'Arts & Crafts': 'アート・クラフト',
-  'Garden & Outdoor': 'ガーデン・屋外',
+  'Garden & Outdoor': 'ガーデン・屋外用品',
   Office: 'オフィス用品',
   'Pet Supplies': 'ペット用品',
   Tools: '工具',
@@ -26,9 +26,9 @@ const CATEGORY_LABELS: Record<string, string> = {
 const CONDITION_LABELS: Record<string, string> = {
   New: '新品',
   'Like new': '未使用に近い',
-  Good: '良い',
-  Fair: 'やや傷あり',
-  Poor: '悪い',
+  Good: '目立った傷や汚れなし',
+  Fair: 'やや傷や汚れあり',
+  Poor: '全体的に状態が悪い',
 }
 
 /** 大文字・小文字や前後の空白の違い("Sports & Outdoors" など)では外れないように、小文字にして引く */

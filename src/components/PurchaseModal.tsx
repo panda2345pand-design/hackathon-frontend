@@ -62,7 +62,7 @@ function PurchaseBody({ item, onClose, onPurchased }: Omit<PurchaseModalProps, '
           </Text>
         )}
         <Text size="xs" c="dimmed" mt={6}>
-          金額はサーバーが確定します。確定した金額は購入後に表示されます。
+          金額は購入時に確定し、購入後に表示されます。
         </Text>
       </Paper>
 

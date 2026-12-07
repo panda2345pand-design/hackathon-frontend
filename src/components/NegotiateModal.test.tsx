@@ -95,7 +95,7 @@ describe('NegotiateModal', () => {
 
     await user.click(await screen.findByRole('button', { name: 'AI に相談する' }))
 
-    expect(screen.getByText('希望する金額を 1 円以上の整数で入れてください')).toBeInTheDocument()
+    expect(screen.getByText('希望する金額を 1 円以上の整数で入力してください')).toBeInTheDocument()
     expect(calls).toHaveLength(0)
   })
 

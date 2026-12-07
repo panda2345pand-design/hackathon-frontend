@@ -64,7 +64,7 @@ interface PhotoFill {
 /** AI に渡すのに必要な項目(商品名・カテゴリ・状態) */
 const AI_FIELDS = ['title', 'category', 'condition'] as const
 
-const required = (label: string) => (value: string) => (value.trim() ? null : `${label}を入れてください`)
+const required = (label: string) => (value: string) => (value.trim() ? null : `${label}を入力してください`)
 
 export function SellPage() {
   const navigate = useNavigate()
@@ -84,12 +84,12 @@ export function SellPage() {
       title: required('商品名'),
       category: (value) => (value ? null : 'カテゴリを選んでください'),
       condition: (value) => (value ? null : '状態を選んでください'),
-      price: (value) => (parseYen(value) === null ? '価格を 1 円以上の整数で入れてください' : null),
+      price: (value) => (parseYen(value) === null ? '価格を 1 円以上の整数で入力してください' : null),
       min_price: (value, values) => {
         // 空のままなら AI 交渉なし(任意の項目)
         if (value === '') return null
         const minPrice = parseYen(value)
-        if (minPrice === null) return '最低価格を 1 円以上の整数で入れてください'
+        if (minPrice === null) return '最低価格を 1 円以上の整数で入力してください'
         const price = parseYen(values.price)
         return price !== null && minPrice > price ? '最低価格は、価格以下にしてください' : null
       },
@@ -276,7 +276,7 @@ export function SellPage() {
           出品する
         </Title>
         <Text size="sm" c="dimmed" mt={4}>
-          写真を選ぶと AI が内容を読み取ります。商品名・カテゴリ・状態を入れると、説明文と価格の目安も手伝います。
+          写真を選ぶと AI が内容を読み取ります。商品名・カテゴリ・状態を入力すると、説明文の下書きと価格の目安も出せます。
         </Text>
       </div>
 
@@ -399,7 +399,7 @@ export function SellPage() {
             <div>
               <Textarea
                 label="商品の説明"
-                placeholder="色・サイズ・使った期間・傷の有無など"
+                placeholder="色・サイズ・使用期間・傷の有無など"
                 autosize
                 minRows={5}
                 maxRows={14}

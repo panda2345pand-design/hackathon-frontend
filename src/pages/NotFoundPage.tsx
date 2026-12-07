@@ -8,7 +8,7 @@ export function NotFoundPage() {
     <EmptyState
       icon={IconMapOff}
       title="ページが見つかりません"
-      description="URL が変わったか、ページが無くなった可能性があります。"
+      description="URL が変わったか、ページが削除された可能性があります。"
       action={
         <Button component={Link} to="/" variant="default">
           商品をさがす

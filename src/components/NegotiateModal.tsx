@@ -55,7 +55,7 @@ export function NegotiateModal({ item, opened, onClose, onSent }: NegotiateModal
     event.preventDefault()
     const amount = parseYen(amountInput)
     if (amount === null) {
-      setAmountError('希望する金額を 1 円以上の整数で入れてください')
+      setAmountError('希望する金額を 1 円以上の整数で入力してください')
       return
     }
     setAmountError(null)
@@ -108,7 +108,7 @@ export function NegotiateModal({ item, opened, onClose, onSent }: NegotiateModal
             <Stack gap="md">
               <NumberInput
                 label="希望する金額(円)"
-                description="AI が、この金額が通りそうかを見て、丁寧な文面を作ります"
+                description="AI がこの金額の通りやすさを判定し、丁寧な文面を作ります"
                 placeholder="例: 2500"
                 value={amountInput}
                 onChange={setAmountInput}

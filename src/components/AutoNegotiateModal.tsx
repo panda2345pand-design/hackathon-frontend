@@ -47,12 +47,12 @@ function toFailure(error: unknown): Failure {
     case 'already_agreed':
       return {
         title: 'すでに合意しています',
-        body: 'この商品では、もう金額が決まっています。合意した金額で購入にすすめます。',
+        body: 'この商品は、すでに金額が決まっています。合意した金額で購入に進めます。',
         canPurchase: true,
       }
     case 'too_many_negotiations':
       return {
-        title: 'AI 交渉の回数の上限です',
+        title: 'AI 交渉回数の上限に達しました',
         body: 'AI 交渉は 1 つの商品につき 5 回までです。「価格交渉する」から、出品者に直接提案できます。',
       }
     default:
@@ -148,7 +148,7 @@ export function AutoNegotiateModal({
     event.preventDefault()
     const maxPrice = parseYen(maxInput)
     if (maxPrice === null) {
-      setInputError('出せる上限を 1 円以上の整数で入れてください')
+      setInputError('出せる上限を 1 円以上の整数で入力してください')
       return
     }
     setInputError(null)
@@ -191,7 +191,7 @@ export function AutoNegotiateModal({
               <Sides />
               <Text size="sm" lh={1.7}>
                 あなたの AI と出品者の AI が、最大 4 往復で金額を話し合います。
-                あなたの上限も出品者の最低価格も、限度額としては相手に表示されません。AI が出した提示額は、おたがいに見えます。
+                あなたの上限と出品者の最低価格は、相手には表示されません。AI が提示した金額は、お互いに見えます。
               </Text>
 
               <div>
@@ -233,7 +233,7 @@ export function AutoNegotiateModal({
                   {failure.canPurchase && (
                     <Group mt="sm">
                       <Button size="xs" onClick={goPurchase}>
-                        合意した金額で購入にすすむ
+                        合意した金額で購入に進む
                       </Button>
                     </Group>
                   )}
@@ -268,7 +268,7 @@ export function AutoNegotiateModal({
           <Stack gap="md">
             {typeof result.max_price === 'number' && (
               <Text size="xs" c="dimmed" className="price">
-                あなたの上限:{formatPrice(result.max_price)}(上限としては出品者に表示されません)
+                あなたの上限:{formatPrice(result.max_price)}(出品者には表示されません)
               </Text>
             )}
 
@@ -299,7 +299,7 @@ export function AutoNegotiateModal({
                     : `出品価格 ${formatPrice(listPrice)} と同じ金額です`}
                 </Text>
                 <Text size="xs" c="dimmed" mt={6}>
-                  購入はまだ確定していません。あとで買うときは、マイページの「出した価格交渉」からもすすめます。
+                  購入はまだ確定していません。あとで購入するときは、マイページの「出した価格交渉」から進めます。
                 </Text>
               </div>
             )}
@@ -313,7 +313,7 @@ export function AutoNegotiateModal({
                   <Text fw={600}>今回は金額が合いませんでした</Text>
                 </Group>
                 <Text size="sm" mt={6}>
-                  {result.rounds.length} 往復しても、2 つの AI の金額が届きませんでした。上限を上げると合意できることがあります。
+                  {result.rounds.length} 往復しても、2 つの AI の金額が折り合いませんでした。上限を上げると合意できることがあります。
                 </Text>
               </div>
             )}
@@ -346,7 +346,7 @@ export function AutoNegotiateModal({
                 ) : (
                   <>
                     <Button variant="default" onClick={close}>
-                      とじる
+                      閉じる
                     </Button>
                     <Button onClick={backToForm}>上限を変えてもう一度</Button>
                   </>
