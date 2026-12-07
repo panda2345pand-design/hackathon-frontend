@@ -154,7 +154,8 @@ function Results({ report }: { report: Extract<Report, { available: true }> }) {
 }
 
 /**
- * 「AI のしくみ」ページの「AI に任せると、買い手と売り手にどんな得があるか」。
+ * 「AI のしくみ」ページの「AI 代理人の成績表」(AI に任せると、買い手と売り手にどんな得があるか)。
+ * 見出しは発表の一言「値下げ交渉は、AI 代理人に。その代理人には、成績表がある。」に合わせる。
  * 交渉の規則をサーバー側で 1 万回ずつ回して測った数字(GET /ai/info の negotiation)を、買い手・売り手それぞれの言葉で出す。
  * 2026-12-07 の夜までは「直す前 / 直した後」の棒を並べていた。それは開発の記録で、利用者には要らないのでやめた(作者の指摘)。
  * 数字はここでは持たない。読めないとき・古いバックエンドのときは、数字を出さずにそう書く(このアプリの方針: 正直に出す)。
@@ -176,8 +177,11 @@ export function NegotiationReport() {
         </ThemeIcon>
         <div>
           <Title order={2} size="h4" id="report-heading">
-            AI に任せると、買い手と売り手にどんな得があるか
+            AI 代理人の成績表
           </Title>
+          <Text size="sm" fw={500} mt={4}>
+            AI に任せると、買い手と売り手にどんな得があるか
+          </Text>
           <Badge variant="light" mt={6} style={{ maxWidth: '100%' }}>
             規則のシミュレーション
           </Badge>
