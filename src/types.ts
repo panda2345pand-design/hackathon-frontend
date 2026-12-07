@@ -238,6 +238,16 @@ export interface NegotiationLowball {
 }
 
 /** 仮定(最低価格と上限の置き方)1 つぶんの、いまの規則の結果。割合は 0〜1 */
+/** 円で見た得(出品価格ごと。合意した組の平均) */
+export interface NegotiationYenRow {
+  list_price: number
+  agreed: number
+  /** 買い手の得:上限 − 合意額 の平均(円) */
+  buyer_gain_yen_mean: number
+  /** 売り手の得:合意額 − 最低価格 の平均(円) */
+  seller_gain_yen_mean: number
+}
+
 export interface NegotiationReportCondition {
   key: string
   /** 利用者向けの短い名前(例「ふつうの出品」) */
@@ -265,6 +275,8 @@ export interface NegotiationReportCondition {
   /** 分け合える幅が 200 円以上ある組のうち、どちらかが幅を全部取った合意の割合 */
   one_sided_rate: number
   lowball: NegotiationLowball[]
+  /** 円で見た得(出品価格ごと)。2026-12-08 に増えた項目(古いバックエンドには無い) */
+  yen_by_price?: NegotiationYenRow[]
   /** 2 往復目からの提示のうち、前の往復と同じ金額だった割合(限度に達した AI が動けない往復) */
   still_rate: number
   /** 合意のあと、買い手が最低価格を 1 回で言い当てられる割合 */

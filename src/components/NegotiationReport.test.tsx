@@ -5,7 +5,7 @@ import { jsonResponse, mockFetch, renderPage } from '../test/helpers'
 import type { AiInfo, NegotiationReportCondition } from '../types'
 import { NegotiationReport } from './NegotiationReport'
 
-// バックエンドの models_ml/negotiation_sim.json(2026-12-07 の夜に測った数字)と同じ値
+// バックエンドの models_ml/negotiation_sim.json(2026-12-07 の夜に測った数字。円の例は 2026-12-08 に足した)と同じ値
 const SAMPLE: NegotiationReportCondition = {
   key: 'sample',
   label: 'ふつうの出品',
@@ -26,6 +26,10 @@ const SAMPLE: NegotiationReportCondition = {
     { cut: 0.05, no_deal_rate: 0.426, gain_mean: 0.045, gain_when_agreed_mean: 0.078 },
     { cut: 0.1, no_deal_rate: 0.755, gain_mean: 0.029, gain_when_agreed_mean: 0.118 },
   ],
+  yen_by_price: [
+    { list_price: 1500, agreed: 879, buyer_gain_yen_mean: 26, seller_gain_yen_mean: 36 },
+    { list_price: 4000, agreed: 965, buyer_gain_yen_mean: 133, seller_gain_yen_mean: 104 },
+  ],
   still_rate: 0.057,
   guess_rate: 0.439,
   buyer_max_known_rate: 0,
@@ -43,6 +47,7 @@ const WIDE: NegotiationReportCondition = {
   seller_gain_mean: 0.099,
   seller_share_mean: 0.545,
   one_sided_rate: 0.072,
+  yen_by_price: [{ list_price: 4000, agreed: 648, buyer_gain_yen_mean: 206, seller_gain_yen_mean: 261 }],
 }
 
 const INFO: AiInfo = {
@@ -60,7 +65,7 @@ const INFO: AiInfo = {
 }
 
 describe('NegotiationReport(AI 代理人の成績表)', () => {
-  it('買い手と売り手それぞれの得・分け方を出し、人の交渉のデータではないことを書く', async () => {
+  it('限度が重なれば必ず合意・2 人とも得(数直線と円の例)・規則が決める・限界 の順に出す', async () => {
     mockFetch({ 'GET /ai/info': () => jsonResponse(200, INFO) })
     renderPage(<NegotiationReport />)
 
@@ -68,42 +73,51 @@ describe('NegotiationReport(AI 代理人の成績表)', () => {
     expect(screen.getByText('AI に任せると、買い手と売り手にどんな得があるか')).toBeInTheDocument()
     expect(screen.getByText(/人が実際に交渉したデータではありません。計算式のシミュレーション/)).toBeInTheDocument()
 
-    const buyer = await screen.findByRole('group', { name: '買い手の得' })
-    expect(within(buyer).getByText('3.6%')).toBeInTheDocument()
-    expect(within(buyer).getByText(/上限より平均でこれだけ安く買えています/)).toBeInTheDocument()
-    expect(within(buyer).getByText(/例:上限が ¥5,000 なら、約 ¥180 安く/)).toBeInTheDocument()
-    expect(within(buyer).getByText(/出品価格からは、平均 13% の値引き/)).toBeInTheDocument()
-    expect(within(buyer).getByText(/上限を超えて払った合意は 0 件/)).toBeInTheDocument()
+    // いちばん大きく:限度が重なれば、必ず合意する。人どうしの数字は「参考」で、そのまま比べられないと書く
+    const always = await screen.findByRole('group', { name: '限度が重なれば、必ず合意します' })
+    expect(within(always).getByText('5,464 組 / 5,464 組')).toBeInTheDocument()
+    expect(within(always).getByText(/最低価格以上だった 5,464 組は、すべて合意しました\(10,000 組を交渉させた結果。売り手は出品価格の 8〜9 割まで下げてよく/)).toBeInTheDocument()
+    expect(within(always).getByText(/米国 eBay の約 2,500 万件のうち、合意したのは約 45% でした〔1〕。.*そのまま比べられる数字ではありません/)).toBeInTheDocument()
 
-    const seller = screen.getByRole('group', { name: '売り手の得' })
-    expect(within(seller).getByText('2.9%')).toBeInTheDocument()
-    expect(within(seller).getByText(/最低価格より平均でこれだけ高く売れています/)).toBeInTheDocument()
-    expect(within(seller).getByText(/例:最低価格が ¥4,000 なら、約 ¥120 高く/)).toBeInTheDocument()
-    expect(within(seller).getByText(/最低価格を割って売った合意は 0 件/)).toBeInTheDocument()
+    // 2 人とも得:取引しなかった場合と比べる。数直線は棒 1 本を 2 つに分け、円の例(出品価格 ¥4,000 の商品の平均)を付ける
+    const both = screen.getByRole('group', { name: '2 人とも得をします' })
+    expect(within(both).getByText('取引しなかった場合と比べて、2 人とも得をします')).toBeInTheDocument()
+    expect(within(both).getByText(/外れた合意は 0 件/)).toBeInTheDocument()
+    expect(within(both).getByText('例:出品価格 ¥4,000 の商品(合意した 965 組の平均)')).toBeInTheDocument()
+    // 棒の幅は、例の円の比(104:133)
+    expect(within(both).getByRole('progressbar', { name: '売り手の得 ¥104' })).toHaveAttribute('aria-valuenow', String((104 / 237) * 100))
+    expect(within(both).getByRole('progressbar', { name: '買い手の得 ¥133' })).toBeInTheDocument()
+    expect(within(both).getByText('¥104')).toBeInTheDocument()
+    expect(within(both).getByText('¥133')).toBeInTheDocument()
+    expect(both).toHaveTextContent('平均でほぼ半分ずつ分けています(売り手 45:買い手 55。公平さの目安は 50:50〔2〕)。どちらかが幅を全部取った合意は 7%です。')
+    // 1 つの基準(出品価格・相場)と比べると、2 人同時には得にならないことも書く
+    expect(within(both).getByText(/1 つの金額と比べると、2 人が同時に得をすることはありません/)).toBeInTheDocument()
 
-    // 分け方:売り手 45%・買い手 55%。棒 1 本を 2 つに分けて出す
-    const split = screen.getByRole('group', { name: 'どちらにも偏らない' })
-    expect(within(split).getByRole('progressbar', { name: '売り手 45%' })).toHaveAttribute('aria-valuenow', '45')
-    expect(within(split).getByRole('progressbar', { name: '買い手 55%' })).toHaveAttribute('aria-valuenow', '55')
-    expect(within(split).getByText(/どちらかが全部取った合意は 7%です/)).toBeInTheDocument()
+    const rule = screen.getByRole('group', { name: '金額は、公開した規則が決めます' })
+    expect(within(rule).getByText(/AI の強さや、せりふのうまさで金額が変わらない設計です/)).toBeInTheDocument()
+    // 試し台(ログインなしで同じ規則を試せるページ)へのリンク
+    expect(within(rule).getByRole('link', { name: '自分で数字を入れて試す' })).toHaveAttribute('href', '/playground')
 
-    // 上限を低めに入れると、合意できない危険が上がる(得の平均が増えることも隠さない)
-    const lowball = screen.getByRole('group', { name: '上限を低めに入れると' })
-    expect(within(lowball).getByText(/5% 低めに入れると、合意できたはずの交渉の 43% が不成立になります/)).toBeInTheDocument()
-    expect(within(lowball).getByText(/10% 低めに入れると、合意できたはずの交渉の 76% が不成立になります/)).toBeInTheDocument()
-    expect(within(lowball).getByText(/正直に入れて 3.6%、5% 低めで 4.5%、10% 低めで 2.9%/)).toBeInTheDocument()
+    // 限界:申告と比べた得・低めに入れると不成立(得の平均が増えることも隠さない)・シミュレーション・相場は米国のデータ・自分で交渉するより得とは言えない
+    const limits = screen.getByRole('group', { name: 'この数字の限界' })
+    expect(within(limits).getByText(/「得」は、入れた限度と比べた得です/)).toBeInTheDocument()
+    expect(within(limits).getByText(/合意できたはずの組が不成立になります\(5% 低めで 43%、10% 低めで 76%\)/)).toBeInTheDocument()
+    expect(within(limits).getByText(/正直に入れて 3.6%、5% 低めで 4.5%、10% 低めで 2.9%です/)).toBeInTheDocument()
+    expect(within(limits).getByText(/数字はシミュレーションです/)).toBeInTheDocument()
+    expect(within(limits).getByText(/米国のフリマのデータから作ったもので、日本の相場ではありません/)).toBeInTheDocument()
+    expect(within(limits).getByText(/「自分で交渉するより得」とは言えません/)).toBeInTheDocument()
+    expect(within(limits).getByText(/1 回で 41%、5 回くり返すと 74%/)).toBeInTheDocument()
+
+    // 出典は小さい字でまとめる(本文の〔1〕〔2〕と同じ順)
+    const sources = within(screen.getByRole('group', { name: '出典' })).getAllByRole('link')
+    expect(sources.map((a) => a.getAttribute('href'))).toEqual([
+      'https://faculty.haas.berkeley.edu/stadelis/qjaa003.pdf',
+      'https://gtl.csa.iisc.ac.in/gametheory/ln/web-cp2-bargaining..pdf',
+    ])
 
     expect(screen.getByText(/10,000 回ずつ/)).toBeInTheDocument()
-    expect(screen.getByText(/売り手は出品価格の 8〜9 割まで下げてよく/)).toBeInTheDocument()
-    expect(screen.getByText(/は 5,464 組で、そのうち 5,464 組が合意しました/)).toBeInTheDocument()
-    expect(screen.getByText(/1 回で 41%、5 回くり返すと 74%/)).toBeInTheDocument()
-    // 正直に:自分で交渉したほうが得になることもある。AI に任せる得は 3 つ
-    expect(screen.getByText(/自分で交渉したほうが得になることもあります/)).toBeInTheDocument()
-    expect(screen.getByText(/限度を超えないこと・手間と気まずさがないこと・どちらにも偏らないこと/)).toBeInTheDocument()
-    // 開発の記録(直す前 / 直した後の比べ)は、画面に出さない
+    // 取引ごとには出さない「2 人の得の合計」を、ここ(たくさんの交渉をまとめた数字)でも円では足さない。開発の記録(直す前 / 直した後)も出さない
     expect(screen.queryByText(/直す前|直した後|直したこと/)).not.toBeInTheDocument()
-    // 試し台(ログインなしで同じ規則を試せるページ)へのリンク
-    expect(screen.getByRole('link', { name: '自分で数字を入れて試す' })).toHaveAttribute('href', '/playground')
   })
 
   it('場合を切り替えると、その場合の数字になる', async () => {
@@ -112,12 +126,24 @@ describe('NegotiationReport(AI 代理人の成績表)', () => {
 
     await userEvent.click(await screen.findByRole('radio', { name: 'ばらばら' }))
 
-    expect(within(screen.getByRole('group', { name: '買い手の得' })).getByText('5.9%')).toBeInTheDocument()
-    expect(within(screen.getByRole('group', { name: '売り手の得' })).getByText('9.9%')).toBeInTheDocument()
-    const split = screen.getByRole('group', { name: 'どちらにも偏らない' })
-    expect(within(split).getByRole('progressbar', { name: '売り手 55%' })).toBeInTheDocument()
-    expect(within(split).getByRole('progressbar', { name: '買い手 45%' })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: '限度が重なれば、必ず合意します' })).getByText('3,992 組 / 3,992 組')).toBeInTheDocument()
+    const both = screen.getByRole('group', { name: '2 人とも得をします' })
+    expect(within(both).getByRole('progressbar', { name: '売り手の得 ¥261' })).toBeInTheDocument()
+    expect(within(both).getByRole('progressbar', { name: '買い手の得 ¥206' })).toBeInTheDocument()
+    expect(both).toHaveTextContent('売り手 55:買い手 45')
     expect(screen.getByText(/売り手は出品価格の 6〜10 割まで下げてよく/)).toBeInTheDocument()
+  })
+
+  it('円の例が無い応答(1 つ前のバックエンド)でも、分け方の割合で数直線を描く', async () => {
+    const old = { ...SAMPLE, yen_by_price: undefined }
+    mockFetch({
+      'GET /ai/info': () => jsonResponse(200, { ...INFO, negotiation: { rule: '', simulation: { ...INFO.negotiation?.simulation, conditions: [old] } } }),
+    })
+    renderPage(<NegotiationReport />)
+
+    const both = await screen.findByRole('group', { name: '2 人とも得をします' })
+    expect(within(both).getByRole('progressbar', { name: '売り手の得' })).toHaveAttribute('aria-valuenow', '45')
+    expect(within(both).queryByText(/例:出品価格/)).not.toBeInTheDocument()
   })
 
   it.each([

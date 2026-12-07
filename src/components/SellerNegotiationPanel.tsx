@@ -177,6 +177,11 @@ export function SellerNegotiationPanel({ item, onItemChanged }: SellerNegotiatio
 
         {list.map((record) => {
           const agreed = record.outcome === 'agreed'
+          // 出品者本人の得 = 合意額 − 自分が入れた最低価格(取引しなかった場合と比べた得)。最低価格は出品者本人にだけサーバーが返す。
+          // 買い手の上限や、2 人の得の合計(上限 − 最低価格)は出さない(サーバーも返さない)。
+          // 比べるのは、いま設定している最低価格(交渉のあとで最低価格を変えたら、変えた後の金額との差になる。合意額がそれを下回るときは出さない)
+          const floor = item.min_price ?? null
+          const aboveFloor = agreed && floor !== null && record.agreed_price !== null ? record.agreed_price - floor : null
           return (
             <Paper key={record.id} withBorder p="md">
               <Group justify="space-between" align="flex-start" gap="sm">
@@ -188,6 +193,13 @@ export function SellerNegotiationPanel({ item, onItemChanged }: SellerNegotiatio
                     {record.buyer?.name ? `${record.buyer.name} さん・` : ''}
                     {formatDate(record.created_at)}
                   </Text>
+                  {aboveFloor !== null && aboveFloor >= 0 && (
+                    <Text size="sm" fw={600} mt={4} className="price">
+                      {aboveFloor > 0
+                        ? `あなたが入れた最低価格 ${formatPrice(floor)} より ${formatPrice(aboveFloor)} 高い金額で合意しました`
+                        : `あなたが入れた最低価格 ${formatPrice(floor)} ちょうどの金額で合意しました`}
+                    </Text>
+                  )}
                 </div>
                 <Badge color={agreed ? 'nego' : 'gray'} variant="light">
                   {agreed ? '合意' : '不成立'}
