@@ -24,7 +24,7 @@ import type {
 } from '../types'
 import { request } from './client'
 
-export { ApiError, setTokenProvider } from './client'
+export { ApiError, getAuthToken, setTokenProvider } from './client'
 
 const item = (id: string) => `/items/${encodeURIComponent(id)}`
 const offer = (id: string) => `/offers/${encodeURIComponent(id)}`

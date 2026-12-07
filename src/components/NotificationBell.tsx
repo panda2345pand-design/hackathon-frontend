@@ -1,12 +1,13 @@
 import { ActionIcon, Box, Group, Indicator, Menu, Text } from '@mantine/core'
 import { IconBell } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getNotifications, readAllNotifications } from '../api'
 import { formatRelativeTime } from '../lib/format'
+import { useRealtimeConnection, useRealtimeEvent, useRealtimeReady } from '../lib/realtime'
 import type { AppNotification, NotificationsResponse } from '../types'
 
-/** 新しいお知らせを見にいく間隔 */
+/** WebSocket がつながっていないあいだ、新しいお知らせを見にいく間隔 */
 const POLL_MS = 30_000
 
 function NotificationRow({ notification }: { notification: AppNotification }) {
@@ -36,7 +37,10 @@ function NotificationRow({ notification }: { notification: AppNotification }) {
 
 /**
  * ヘッダーのベル(お知らせ)。AI ではなく、サーバーが記録した出来事(交渉が届いた・売れた など)の一覧。
- * - タブが見えているあいだだけ、30 秒ごとに読みにいく(見ていないタブで通信し続けない)
+ * - サーバーと WebSocket でつなぎ、「新しいお知らせがある」の合図が来たら、すぐ読みにいく
+ * - つながっていないあいだ(つなぐ前・切れてつなぎ直すまで・WebSocket が通らない回線)は、30 秒ごとに読みにいく。
+ *   つながった時にも 1 回読む(切れていたあいだの分を取りこぼさない)
+ * - タブが見えているあいだだけ動く(見ていないタブで通信し続けない)
  * - 開いたら「全部読んだ」とサーバーに伝えて、数字を消す
  * 読み込みに失敗しても、ほかの画面のじゃまはしない(通知は出さず、開いたときにだけ伝える)。
  */
@@ -44,42 +48,60 @@ export function NotificationBell() {
   const [data, setData] = useState<NotificationsResponse | null>(null)
   const [failed, setFailed] = useState(false)
 
+  // いちばん新しい読み込みの番号。合図と 30 秒ごとの読み込みが重なっても、古い応答で新しい応答を上書きしない
+  const latest = useRef(0)
+  const mounted = useRef(true)
   useEffect(() => {
-    let cancelled = false
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  const load = () => {
+    const seq = ++latest.current
+    getNotifications().then(
+      (res) => {
+        if (!mounted.current || seq !== latest.current) return
+        setData(res)
+        setFailed(false)
+      },
+      () => {
+        if (mounted.current && seq === latest.current) setFailed(true)
+      },
+    )
+  }
+
+  useRealtimeConnection()
+  const realtime = useRealtimeReady()
+  useRealtimeEvent(() => {
+    if (document.visibilityState === 'visible') load()
+  })
+
+  const loadNow = useEffectEvent(load)
+  useEffect(() => {
     let timer: number | undefined
 
-    const load = () => {
-      getNotifications().then(
-        (res) => {
-          if (cancelled) return
-          setData(res)
-          setFailed(false)
-        },
-        () => {
-          if (!cancelled) setFailed(true)
-        },
-      )
-    }
     const stop = () => {
       window.clearInterval(timer)
       timer = undefined
     }
-    /** タブが見えていれば「すぐ 1 回 + 30 秒ごと」を始め、隠れたら止める */
+    /** タブが見えていれば「すぐ 1 回」読む。WebSocket がつながっていなければ、さらに 30 秒ごとに読む。隠れたら止める */
     const sync = () => {
       stop()
       if (document.visibilityState !== 'visible') return
-      load()
-      timer = window.setInterval(load, POLL_MS)
+      loadNow()
+      if (!realtime) timer = window.setInterval(loadNow, POLL_MS)
     }
 
     sync()
     document.addEventListener('visibilitychange', sync)
     return () => {
-      cancelled = true
       stop()
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [])
+    // realtime が変わるたびにやり直す: つながったら 1 回読んで 30 秒ごとをやめ、切れたら 30 秒ごとに戻す
+  }, [realtime])
 
   const unread = data?.unread_count ?? 0
   const list = data?.notifications ?? []

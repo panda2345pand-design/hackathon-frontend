@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
-import { jsonResponse, makeItem, mockFetch, renderPage } from '../test/helpers'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useRealtimeConnection } from '../lib/realtime'
+import { connectRealtime, jsonResponse, makeItem, mockFetch, renderPage, resetRealtimeToken } from '../test/helpers'
 import type { AutoNegotiation, ItemDetail, Offer } from '../types'
 import { ItemDetailPage } from './ItemDetailPage'
 
@@ -50,12 +51,23 @@ function mockDetail(item: ItemDetail, routes: Routes_ = {}) {
   })
 }
 
-function renderDetail(auth: Parameters<typeof renderPage>[2] = {}) {
+afterEach(resetRealtimeToken)
+
+/** ヘッダーのベルの代わりに、WebSocket をつなぐ役 */
+function Realtime() {
+  useRealtimeConnection()
+  return null
+}
+
+function renderDetail(auth: Parameters<typeof renderPage>[2] = {}, realtime = false) {
   return renderPage(
-    <Routes>
-      <Route path="/items/:id" element={<ItemDetailPage />} />
-      <Route path="/login" element={<p>ログイン画面</p>} />
-    </Routes>,
+    <>
+      {realtime && <Realtime />}
+      <Routes>
+        <Route path="/items/:id" element={<ItemDetailPage />} />
+        <Route path="/login" element={<p>ログイン画面</p>} />
+      </Routes>
+    </>,
     '/items/i1',
     auth,
   )
@@ -185,6 +197,44 @@ describe('ItemDetailPage(出品者)', () => {
     expect(within(section).getByRole('group', { name: '1 往復目・あなたの AI:¥5,700' })).toBeInTheDocument()
     // 出品者に AI 交渉のボタン(買い手用)は出さない
     expect(screen.queryByRole('button', { name: 'AI に交渉を任せる' })).not.toBeInTheDocument()
+  })
+
+  it('開いたままの画面に、AI 交渉が合意した合図が届くと、再読み込みなしで記録と届いた交渉が出る', async () => {
+    let agreed = false
+    mockDetail(MINE, {
+      'GET /items/i1/negotiations': () =>
+        jsonResponse(200, { negotiations: agreed ? [{ ...NEGOTIATION, max_price: null, buyer: { id: 'carol', name: 'キャロル' } }] : [] }),
+      'GET /items/i1/offers': () =>
+        jsonResponse(200, { offers: agreed ? [{ ...ACCEPTED, buyer: { id: 'carol', name: 'キャロル' } }] : [] }),
+    })
+    renderDetail({}, true)
+
+    const section = await screen.findByRole('region', { name: 'AI が代わりに交渉した記録' })
+    expect(await within(section).findByText('まだ AI 同士の交渉はありません。')).toBeInTheDocument()
+    const ws = await connectRealtime()
+
+    // ほかの商品の合図では読み直さない
+    agreed = true
+    act(() => ws.serverSend({ type: 'notification', notification_type: 'auto_negotiation_agreed', item_id: 'other' }))
+    expect(within(section).getByText('まだ AI 同士の交渉はありません。')).toBeInTheDocument()
+
+    act(() => ws.serverSend({ type: 'notification', notification_type: 'auto_negotiation_agreed', item_id: 'i1' }))
+    expect(await within(section).findByText(/キャロル さん/)).toBeInTheDocument()
+    expect(within(section).getByText('合意')).toBeInTheDocument()
+    const offers = screen.getByRole('region', { name: '届いた価格交渉' })
+    expect(await within(offers).findByText('¥5,800')).toBeInTheDocument()
+  })
+
+  it('開いたままの画面に、売れた合図が届くと、売り切れの表示に変わる', async () => {
+    let sold = false
+    mockDetail(MINE, { 'GET /items/i1': () => jsonResponse(200, sold ? { ...MINE, status: 'sold' } : MINE) })
+    renderDetail({}, true)
+
+    expect(await screen.findByText('あなたが出品した商品です')).toBeInTheDocument()
+    const ws = await connectRealtime()
+    sold = true
+    act(() => ws.serverSend({ type: 'notification', notification_type: 'item_sold', item_id: 'i1' }))
+    expect(await screen.findByText('この商品は売り切れました')).toBeInTheDocument()
   })
 
   it('最低価格を変えると PATCH で送り、返ってきた商品の値を出す', async () => {

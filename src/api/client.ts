@@ -22,6 +22,11 @@ export function setTokenProvider(provider: TokenProvider): void {
   tokenProvider = provider
 }
 
+/** いまの認証トークン(ログインしていなければ null)。WebSocket の最初のメッセージで送るのに使う */
+export function getAuthToken(): Promise<string | null> {
+  return tokenProvider()
+}
+
 type QueryValue = string | number | null | undefined
 
 export interface RequestOptions {
