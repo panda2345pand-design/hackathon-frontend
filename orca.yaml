@@ -1,0 +1,6 @@
+# Orca の設定(https://orca.dev/docs/model/orca-yaml)。タスクごとの worktree を作るときに使う。
+scripts:
+  setup: |
+    echo "frontend worktree: $ORCA_WORKTREE_PATH"
+    npm ci --prefer-offline --no-audit --no-fund
+setupAgentStartupPolicy: wait-for-setup
