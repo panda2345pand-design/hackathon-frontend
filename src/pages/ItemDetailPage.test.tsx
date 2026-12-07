@@ -45,6 +45,7 @@ function mockDetail(item: ItemDetail, routes: Routes_ = {}) {
       jsonResponse(200, { predicted_price: null, low: null, high: null, currency: 'JPY', basis: [], model: null, available: false }),
     'GET /items/i1/similar': () => jsonResponse(200, { cluster_id: null, cluster_label: null, items: [] }),
     'GET /me/offers': () => jsonResponse(200, { offers: [] }),
+    'GET /me/orders': () => jsonResponse(200, { orders: [] }),
     'GET /items/i1/offers': () => jsonResponse(200, { offers: [] }),
     'GET /items/i1/negotiations': () => jsonResponse(200, { negotiations: [] }),
     ...routes,
@@ -93,8 +94,7 @@ describe('ItemDetailPage(買い手)', () => {
     expect(screen.getByRole('button', { name: '価格交渉する' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'AI に交渉を任せる' })).not.toBeInTheDocument()
     expect(screen.queryByText(/AI が作ったイメージ画像/)).not.toBeInTheDocument()
-    // AI 交渉が無い商品では、余分な API を呼ばない
-    expect(calls.some((c) => c.key === 'GET /me/offers')).toBe(false)
+    // AI 交渉が無い商品では、交渉の記録は読みにいかない(承諾された価格交渉を出すため、/me/offers は読む)
     expect(calls.some((c) => c.key === 'GET /items/i1/negotiations')).toBe(false)
   })
 
@@ -139,6 +139,39 @@ describe('ItemDetailPage(買い手)', () => {
     expect(await screen.findByText('¥5,800 で交渉が成立しています')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'この金額で購入する' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'AI に交渉を任せる' })).not.toBeInTheDocument()
+  })
+
+  it('人どうしの価格交渉が承諾されているときも、購入の確認を開く前に、承諾された金額で買えることを出す', async () => {
+    mockDetail(makeItem({ price: 6500 }), {
+      'GET /me/offers': () => jsonResponse(200, { offers: [{ ...ACCEPTED, amount: 6000, message: '6,000円でいかがですか' }] }),
+    })
+    renderDetail()
+
+    expect(await screen.findByText('¥6,000 で交渉が成立しています')).toBeInTheDocument()
+    expect(screen.getByText('出品価格 ¥6,500 ではなく、成立した金額で購入できます。')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'この金額で購入する' })).toBeInTheDocument()
+  })
+
+  it('自分が買った商品には「売り切れました」ではなく「この商品を購入しました」を出す', async () => {
+    mockDetail(makeItem({ price: 6500, status: 'sold' }), {
+      'GET /me/orders': () =>
+        jsonResponse(200, {
+          orders: [{ id: 'order1', item_id: 'i1', item_title: 'Nintendo Switch Case', price: 5800, created_at: '2026-11-15T02:00:00Z' }],
+        }),
+    })
+    renderDetail()
+
+    expect(await screen.findByText('この商品を購入しました')).toBeInTheDocument()
+    expect(screen.getByText('¥5,800 で購入しました。マイページの「購入した商品」で確認できます。')).toBeInTheDocument()
+    expect(screen.queryByText('この商品は売り切れました')).not.toBeInTheDocument()
+  })
+
+  it('ほかの人が買った商品には「この商品は売り切れました」を出す', async () => {
+    mockDetail(makeItem({ status: 'sold' }))
+    renderDetail()
+
+    expect(await screen.findByText('この商品は売り切れました')).toBeInTheDocument()
+    expect(screen.queryByText('この商品を購入しました')).not.toBeInTheDocument()
   })
 
   it('ログインしていない人が「AI に交渉を任せる」を押すと、ログイン画面へ行く', async () => {
