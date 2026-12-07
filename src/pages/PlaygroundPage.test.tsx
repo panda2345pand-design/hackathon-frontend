@@ -83,7 +83,7 @@ describe('PlaygroundPage(規則の試し台)', () => {
     await user.clear(max)
     await user.click(screen.getByRole('button', { name: '試す' }))
 
-    expect(screen.getByText('最低価格は出品価格以下にしてください')).toBeInTheDocument()
+    expect(screen.getByText('出品価格以下にしてください')).toBeInTheDocument()
     expect(screen.getByText('買い手の上限を 1 円以上の整数で入力してください')).toBeInTheDocument()
     expect(calls).toHaveLength(0)
   })
@@ -101,7 +101,7 @@ describe('PlaygroundPage(規則の試し台)', () => {
     await user.type(min, '999999')
     await user.click(screen.getByRole('button', { name: '試す' }))
 
-    expect(screen.getByText('最低価格は出品価格以下にしてください')).toBeInTheDocument()
+    expect(screen.getByText('出品価格以下にしてください')).toBeInTheDocument()
     expect(screen.queryByRole('log')).not.toBeInTheDocument()
     expect(calls).toHaveLength(1)
   })

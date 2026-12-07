@@ -42,7 +42,8 @@ function validate(values: Values): { input: NegotiationPreviewInput | null; erro
     else parsed[field] = n
   }
   if (!errors.list_price && !errors.min_price && parsed.min_price > parsed.list_price) {
-    errors.min_price = '最低価格は出品価格以下にしてください'
+    // 最低価格の欄の下に出すので、欄の名前は繰り返さない(欄の幅で折り返さない長さにする)
+    errors.min_price = '出品価格以下にしてください'
   }
   return { input: Object.keys(errors).length === 0 ? parsed : null, errors }
 }

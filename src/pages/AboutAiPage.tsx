@@ -16,7 +16,8 @@ interface Feature {
   icon: Icon
   title: string
   where: string
-  engine: string
+  /** 使っている AI。2 つ組み合わせているものは分けて書き、バッジを 2 つ並べる(狭い幅では折り返す) */
+  engines: string[]
   what: string
   note: string
 }
@@ -26,7 +27,7 @@ const FEATURES: Feature[] = [
     icon: IconArrowsExchange,
     title: 'AI 同士の価格交渉',
     where: '商品ページの「AI に交渉を任せる」(出品者が最低価格を設定した商品)',
-    engine: '数字の規則(合意と金額)+ Gemini(せりふ)',
+    engines: ['数字の規則(合意と金額)', 'Gemini(せりふ)'],
     what: '買い手は「出せる上限」を、出品者は「最低価格」を、それぞれ自分の AI にだけ伝えます。2 つの AI が最大 4 往復して、金額が合えば合意します。売り手の最低価格は、買い手に見せません。買い手の上限も、合意したときは出品者に見せません(不成立のときや、上限が出品価格の7割以下のときは、最後の提示として見えます)。',
     note: '合意するか・いくらにするかは、説明できるように数字の規則だけで決めています(歩み寄る幅は毎回変え、買い手の提示が売り手の提示以上になったら中間の金額で合意。最後の往復まで進んだら、最低価格と上限のあいだの金額を規則が決めます。どちらの AI も、一度出した金額は取り消しません)。Gemini が書くのは各往復のせりふだけで、金額は決めません。決め方の文は、結果の画面に毎回出します。この規則を測った結果は、下の「AI 交渉の成績表」にあります。',
   },
@@ -34,7 +35,7 @@ const FEATURES: Feature[] = [
     icon: IconCamera,
     title: '写真から入力する',
     where: '出品フォームで写真を選んだあとの「写真から入力する」',
-    engine: 'Gemini(画像の読み取り)',
+    engines: ['Gemini(画像の読み取り)'],
     what: '写真を見て、商品名・カテゴリ・状態・ブランド・説明の案を出します。空いている項目だけを埋め、すでに入力した項目は「上書きする」を押すまで変えません。',
     note: '自信がない項目は空のままにします。写真は送る前にブラウザの中で小さくしています。実物と違うところは、出品する前に自分で直してください。',
   },
@@ -42,7 +43,7 @@ const FEATURES: Feature[] = [
     icon: IconPencil,
     title: '説明文を書く',
     where: '出品フォームの「AI で説明文を書く」',
-    engine: 'Gemini(文章生成 AI)',
+    engines: ['Gemini(文章生成 AI)'],
     what: '商品名・カテゴリ・状態・ブランドをもとに、説明文の下書きを作ります。',
     note: '下書きです。実物と違うところは、出品する前に自分で直してください。',
   },
@@ -50,7 +51,7 @@ const FEATURES: Feature[] = [
     icon: IconCoinYen,
     title: '適正価格の目安',
     where: '出品フォームの「AI に価格を聞く」/商品ページの「AI の適正価格の目安」',
-    engine: '回帰モデル(機械学習)',
+    engines: ['回帰モデル(機械学習)'],
     what: '過去の出品データから学んだモデルが、商品名・カテゴリ・ブランド・状態から価格を予測し、目安の幅と理由を出します。',
     note: '「この AI の精度」を開くと、平均的な誤差(MAE)や決定係数(R²)、学習に使った件数を見られます。予測であって保証ではありません。',
   },
@@ -58,7 +59,7 @@ const FEATURES: Feature[] = [
     icon: IconShieldCheck,
     title: '出品できない物を止める',
     where: '出品フォームの「出品する」を押したとき',
-    engine: 'キーワードの規則 + Gemini(二段構え)',
+    engines: ['キーワードの規則', 'Gemini(二段構え)'],
     what: 'まず禁止キーワードの規則で確認し、次に Gemini が内容を審査します。禁止されている物にあたると判断したときは出品を止め、理由を表示します。入力した内容は消えません。',
     note: '判断はサーバーで行います。画面側で勝手に通したり止めたりはしません。',
   },
@@ -66,7 +67,7 @@ const FEATURES: Feature[] = [
     icon: IconMessageDollar,
     title: '価格交渉を手伝う',
     where: '商品ページの「価格交渉する」',
-    engine: '数字の規則(通りやすさ)+ Gemini(文面)',
+    engines: ['数字の規則(通りやすさ)', 'Gemini(文面)'],
     what: '希望額を入れると、通りやすさ(通りやすい/五分五分/通りにくい)、丁寧な文面の下書き、出品者側から見たヒントを出します。',
     note: '自分で文面を書いて出品者に直接提案する、もう 1 つの交渉のしかたです。通りやすさは「希望額÷出品価格」と AI の目安価格から規則で決めています(交渉のデータから学習したものではありません)。文面は送る前に自由に直せます。承諾するかどうかを決めるのは出品者です。',
   },
@@ -74,7 +75,7 @@ const FEATURES: Feature[] = [
     icon: IconCategory,
     title: 'AI ジャンル・似ている商品',
     where: 'トップの「AI ジャンル」/商品ページの「似ている商品」',
-    engine: 'KMeans クラスタリング(教師なし学習)',
+    engines: ['KMeans クラスタリング(教師なし学習)'],
     what: '人が決めたカテゴリとは別に、似た特徴の商品を AI が自動でグループに分けます。同じグループの商品を「似ている商品」として出します。',
     note: '正解ラベルなしでまとめているので、人の感覚と合わないグループができることもあります。',
   },
@@ -103,9 +104,23 @@ export function AboutAiPage() {
                 <Title order={2} size="h4">
                   {feature.title}
                 </Title>
-                <Badge variant="light" mt={6} style={{ maxWidth: '100%' }}>
-                  {feature.engine}
-                </Badge>
+                <Group gap={6} mt={6}>
+                  {feature.engines.map((engine) => (
+                    // バッジは 1 行で「…」に切れるので、入らない幅では中の文字を折り返す。
+                    // 語の途中(「学/習」など)で切らないよう、空白のところで折り返す
+                    <Badge
+                      key={engine}
+                      variant="light"
+                      maw="100%"
+                      h="auto"
+                      styles={{
+                        label: { whiteSpace: 'normal', overflow: 'visible', wordBreak: 'keep-all', overflowWrap: 'anywhere' },
+                      }}
+                    >
+                      {engine}
+                    </Badge>
+                  ))}
+                </Group>
               </div>
             </Group>
             <Text size="sm" mt="md">
