@@ -237,6 +237,36 @@ describe('ItemDetailPage(出品者)', () => {
     expect(await screen.findByText('この商品は売り切れました')).toBeInTheDocument()
   })
 
+  it('切れているあいだに起きたこと(合図は届かない)が、つながり直した後に画面に出る', async () => {
+    let changed = false
+    mockDetail(MINE, {
+      'GET /items/i1': () => jsonResponse(200, changed ? { ...MINE, status: 'sold' } : MINE),
+      'GET /items/i1/negotiations': () =>
+        jsonResponse(200, { negotiations: changed ? [{ ...NEGOTIATION, max_price: null, buyer: { id: 'carol', name: 'キャロル' } }] : [] }),
+      'GET /items/i1/offers': () =>
+        jsonResponse(200, { offers: changed ? [{ ...ACCEPTED, buyer: { id: 'carol', name: 'キャロル' } }] : [] }),
+    })
+    renderDetail({}, true)
+
+    expect(await screen.findByText('あなたが出品した商品です')).toBeInTheDocument()
+    const section = screen.getByRole('region', { name: 'AI が代わりに交渉した記録' })
+    expect(await within(section).findByText('まだ AI 同士の交渉はありません。')).toBeInTheDocument()
+    const first = await connectRealtime()
+
+    // 切れているあいだに、AI 交渉が合意して、売れた。合図は届かない
+    act(() => first.serverClose(1006))
+    changed = true
+    expect(screen.getByText('あなたが出品した商品です')).toBeInTheDocument()
+
+    // 画面がつなぎ直す(約 1 秒後)。サーバーは「ready」しか送らない
+    const second = await connectRealtime(2)
+    expect(second.sent).toEqual([{ type: 'auth', token: 'dev:alice' }])
+    expect(await screen.findByText('この商品は売り切れました')).toBeInTheDocument()
+    expect(await within(section).findByText(/キャロル さん/)).toBeInTheDocument()
+    const offers = screen.getByRole('region', { name: '届いた価格交渉' })
+    expect(await within(offers).findByText('¥5,800')).toBeInTheDocument()
+  })
+
   it('最低価格を変えると PATCH で送り、返ってきた商品の値を出す', async () => {
     const user = userEvent.setup()
     const { calls } = mockDetail(MINE, {

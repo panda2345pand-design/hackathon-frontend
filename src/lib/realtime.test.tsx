@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setTokenProvider } from '../api'
 import { FakeWebSocket } from '../test/fakeWebSocket'
 import {
-  BUSY_RETRY_MS,
   PING_MS,
   REALTIME_URL,
   RETRY_MS,
@@ -107,13 +106,28 @@ describe('realtime(WebSocket)', () => {
     expect(FakeWebSocket.instances).toHaveLength(RETRY_MS.length + 2)
   })
 
-  it('サーバーが「同時接続の上限」(4429)で切ったら、30 秒待ってからつなぎ直す', async () => {
-    const ws = await connect()
-    act(() => ws.serverClose(4429))
-    await advance(BUSY_RETRY_MS - 1)
-    expect(FakeWebSocket.instances).toHaveLength(1)
-    await advance(1)
-    expect(FakeWebSocket.instances).toHaveLength(2)
+  it('つながり直したら「読み直して」(resync)を配る。最初の接続では配らない', async () => {
+    const first = await connect()
+    expect(events).toEqual([])
+
+    // 切れているあいだの合図は届かない。つながり直した時に、まとめて読み直してもらう
+    act(() => first.serverClose(1006))
+    await advance(RETRY_MS[0])
+    const second = FakeWebSocket.last()
+    await act(async () => second.serverOpen())
+    expect(events).toEqual([]) // 認証が通る(ready)までは配らない
+    act(() => second.serverSend({ type: 'ready' }))
+    expect(events).toEqual([{ type: 'resync' }])
+  })
+
+  it('タブが隠れているあいだに切っていた接続が、見えてつながり直したときも resync を配る', async () => {
+    await connect()
+    setVisibility('hidden')
+    setVisibility('visible')
+    const second = FakeWebSocket.last()
+    await act(async () => second.serverOpen())
+    act(() => second.serverSend({ type: 'ready' }))
+    expect(events).toEqual([{ type: 'resync' }])
   })
 
   it('タブが隠れたら切り、見えたらすぐつなぐ', async () => {

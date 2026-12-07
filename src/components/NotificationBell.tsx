@@ -74,8 +74,9 @@ export function NotificationBell() {
 
   useRealtimeConnection()
   const realtime = useRealtimeReady()
-  useRealtimeEvent(() => {
-    if (document.visibilityState === 'visible') load()
+  useRealtimeEvent((event) => {
+    // つながり直した(resync)ときは、下の effect が realtime の変化を見て 1 回読むので、ここでは読まない
+    if (event.type === 'notification' && document.visibilityState === 'visible') load()
   })
 
   const loadNow = useEffectEvent(load)

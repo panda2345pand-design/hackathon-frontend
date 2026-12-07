@@ -3,14 +3,23 @@ import { getAuthToken } from '../api'
 import { API_URL } from '../config'
 
 /**
- * サーバーからの合図(WebSocket)。お知らせができたことだけが届く。文や金額は入っていないので、
- * 受け取った画面が今までどおり API で読み直す。
+ * 画面の部品に渡す合図。文や金額は入っていないので、受け取った部品が今までどおり API で読み直す。
+ * - notification: サーバーから届いた「お知らせができた」(どの商品の、どの種類か)
+ * - resync: 切れていた接続がつながり直した。切れているあいだの合図は届いていないので、
+ *   「何かあったかもしれないから、いま出しているものを読み直して」という意味(サーバーからは届かない。この画面の中だけの合図)
  */
-export interface RealtimeEvent {
-  type: 'notification'
-  /** お知らせの種類(offer_received / auto_negotiation_agreed など) */
-  notification_type: string
-  item_id: string | null
+export type RealtimeEvent =
+  | {
+      type: 'notification'
+      /** お知らせの種類(offer_received / auto_negotiation_agreed など) */
+      notification_type: string
+      item_id: string | null
+    }
+  | { type: 'resync' }
+
+/** この合図で、商品 itemId を出している部品は読み直すべきか(その商品のお知らせ、または、つながり直した) */
+export function concernsItem(event: RealtimeEvent, itemId: string): boolean {
+  return event.type === 'resync' || event.item_id === itemId
 }
 
 type EventListener = (event: RealtimeEvent) => void
@@ -21,17 +30,17 @@ export const REALTIME_URL = `${API_URL.replace(/^http/, 'ws')}/ws`
 /**
  * 切れたあと、つなぎ直すまでの待ち時間(失敗が続くほど長くする)。1 回つながれば最初に戻る。
  * 本番(Cloud Run)は 1 本の接続を最長 5 分で切るので、切れるのはふつうのこと。切れているあいだはベルが 30 秒ごとに読みにいく。
+ * サーバーの同時接続が上限のときは、つなぐ段階で断られる。そのときも同じ待ち方で、30 秒おきまでのばす。
  */
 export const RETRY_MS = [1_000, 2_000, 5_000, 10_000, 30_000]
-/** サーバーが「同時接続の上限です」(4429)と言って切ったときの待ち時間 */
-export const BUSY_RETRY_MS = 30_000
-export const CLOSE_TOO_MANY = 4429
 /** つながっているかを確かめる ping の間隔。次の ping までに何も届かなければ、切れたものとしてつなぎ直す */
 export const PING_MS = 25_000
 
 let wanted = false
 let socket: WebSocket | null = null
 let ready = false
+/** start してから、1 回でもつながったか。2 回目からの ready は「つながり直した」として部品に知らせる */
+let connectedOnce = false
 let attempt = 0
 let retryTimer: number | undefined
 let pingTimer: number | undefined
@@ -42,6 +51,10 @@ function setReady(value: boolean) {
   if (ready === value) return
   ready = value
   for (const listener of readyListeners) listener()
+}
+
+function emit(event: RealtimeEvent) {
+  for (const listener of eventListeners) listener(event)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -92,41 +105,44 @@ function open() {
     if (data.type === 'ready') {
       attempt = 0
       setReady(true)
+      // つながり直したとき: 切れているあいだの合図は届いていない(サーバーはためておかない)ので、
+      // 聞いている部品に「読み直して」と知らせる。最初の接続では知らせない(部品は開いた時に読んだばかり)
+      if (connectedOnce) emit({ type: 'resync' })
+      connectedOnce = true
       window.clearInterval(pingTimer)
       pingTimer = window.setInterval(() => {
         if (waitingForReply) {
           // 前の ping に返事が無い。通信が切れているので、つなぎ直す。
           // 通信が切れていると、ブラウザが onclose を呼ぶまで時間がかかることがあるので、待たずに自分で片づける
           ws.close()
-          dropped(1006)
+          dropped()
           return
         }
         waitingForReply = true
         ws.send(JSON.stringify({ type: 'ping' }))
       }, PING_MS)
     } else if (data.type === 'notification') {
-      const event: RealtimeEvent = {
+      emit({
         type: 'notification',
         notification_type: typeof data.notification_type === 'string' ? data.notification_type : '',
         item_id: typeof data.item_id === 'string' ? data.item_id : null,
-      }
-      for (const listener of eventListeners) listener(event)
+      })
     }
   }
 
   /** この接続が切れたあとの片づけと、つなぎ直しの予約。同じ接続について 2 回呼ばれても、2 回目は何もしない */
-  const dropped = (code: number) => {
+  const dropped = () => {
     if (socket !== ws) return
     socket = null
     window.clearInterval(pingTimer)
     setReady(false)
     if (!wanted || document.visibilityState !== 'visible') return
-    const delay = code === CLOSE_TOO_MANY ? BUSY_RETRY_MS : RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]
+    const delay = RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]
     attempt += 1
     retryTimer = window.setTimeout(open, delay)
   }
 
-  ws.onclose = (event) => dropped(event.code)
+  ws.onclose = () => dropped()
 }
 
 function shut() {
@@ -153,6 +169,7 @@ function reconnectNow() {
 function start() {
   wanted = true
   attempt = 0
+  connectedOnce = false
   document.addEventListener('visibilitychange', reconnectNow)
   window.addEventListener('online', reconnectNow)
   // すぐには開かない。画面の作り直し(開発時の StrictMode など)で、すぐ stop されることがあるため

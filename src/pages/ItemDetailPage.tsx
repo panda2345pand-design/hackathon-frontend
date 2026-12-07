@@ -31,7 +31,7 @@ import { SellerNegotiationPanel } from '../components/SellerNegotiationPanel'
 import { notifyError, notifySuccess } from '../lib/errors'
 import { formatDate, formatPrice } from '../lib/format'
 import { categoryLabel, clusterLabel, conditionLabel } from '../lib/labels'
-import { useRealtimeEvent } from '../lib/realtime'
+import { concernsItem, useRealtimeEvent } from '../lib/realtime'
 import { useApi } from '../lib/useApi'
 import type { Offer, Order } from '../types'
 
@@ -140,9 +140,10 @@ function ItemDetailView({ id }: { id: string }) {
       : undefined
 
   // この商品のお知らせ(売れた・交渉が承諾された など)が届いたら、再読み込みなしで表示を新しくする。
+  // 切れていた接続がつながり直したときも読み直す(切れているあいだに売れた、などを取りこぼさない)。
   // 出品者向けの欄(届いた交渉・AI が交渉した記録)は、それぞれの部品が同じ合図で読み直す
   useRealtimeEvent((event) => {
-    if (event.item_id !== id) return
+    if (!concernsItem(event, id)) return
     item.reload()
     myOffers.reload()
   })
