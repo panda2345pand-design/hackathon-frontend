@@ -10,6 +10,8 @@ interface NegotiationTranscriptProps {
   viewer: Side
   /** 先頭から何個の吹き出しを見せるか(1 往復 = 2 個)。省くと全部 */
   visibleCount?: number
+  /** 吹き出しの主の呼び名を差しかえる(規則の試し台のように、見ている人がどちらの席でもないとき) */
+  names?: Record<Side, string>
 }
 
 const NAMES: Record<Side, Record<Side, string>> = {
@@ -35,14 +37,14 @@ function toBubbles(rounds: NegotiationRound[]) {
  * - 相手の AI = 左側。吹き出しの面は付けず、インク色の丸いマークを先頭に置く
  * - 「1 往復目」の区切り = 線を引かず、中央に小さな文字だけ
  */
-export function NegotiationTranscript({ rounds, viewer, visibleCount }: NegotiationTranscriptProps) {
+export function NegotiationTranscript({ rounds, viewer, visibleCount, names }: NegotiationTranscriptProps) {
   const bubbles = toBubbles(rounds).slice(0, visibleCount ?? Number.POSITIVE_INFINITY)
 
   return (
     <Stack gap="sm" role="log" aria-label="AI 同士のやりとり" aria-live="polite">
       {bubbles.map((bubble) => {
         const mine = bubble.side === viewer
-        const who = NAMES[viewer][bubble.side]
+        const who = (names ?? NAMES[viewer])[bubble.side]
         const body = (
           <div style={{ minWidth: 0 }}>
             <span className="ng-who">{who}</span>

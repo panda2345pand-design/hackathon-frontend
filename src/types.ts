@@ -143,6 +143,23 @@ export interface NegotiationRound {
   seller_message: string
 }
 
+/** 規則の試し台(POST /ai/negotiation-preview)の入力。ログインなしで、自分で決めた 3 つの数字で規則を試す */
+export interface NegotiationPreviewInput {
+  list_price: number
+  min_price: number
+  max_price: number
+}
+
+/** 規則の試し台の結果。記録しないので id などは無い。せりふはいつも定型文(source = fallback) */
+export interface NegotiationPreview {
+  outcome: NegotiationOutcome
+  agreed_price: number | null
+  list_price: number
+  rounds: NegotiationRound[]
+  source: AiSource
+  rule: string
+}
+
 /** AI 同士の交渉の記録。合意するか・いくらかはサーバーの規則が決め、Gemini はせりふだけを書く */
 export interface AutoNegotiation {
   id: string

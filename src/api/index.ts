@@ -13,6 +13,8 @@ import type {
   ItemSummary,
   LikeResponse,
   NegotiateResponse,
+  NegotiationPreview,
+  NegotiationPreviewInput,
   NotificationsResponse,
   Offer,
   Order,
@@ -74,6 +76,10 @@ export const updateMinPrice = (itemId: string, minPrice: number | null) =>
 /** 買い手の上限を自分の AI に預けて、売り手の AI と交渉させる。結果(全往復のやりとり)が一度に返る */
 export const autoNegotiate = (itemId: string, maxPrice: number) =>
   request<AutoNegotiation>(`${item(itemId)}/auto-negotiate`, { method: 'POST', body: { max_price: maxPrice } })
+
+/** 規則の試し台(ログインなし)。本番と同じ規則で交渉を流すだけで、何も記録しない */
+export const previewNegotiation = (input: NegotiationPreviewInput) =>
+  request<NegotiationPreview>('/ai/negotiation-preview', { method: 'POST', body: input })
 
 /** 出品者には全員ぶん、それ以外には自分が買い手の記録だけが返る */
 export const listNegotiations = (itemId: string) =>
