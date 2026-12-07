@@ -111,7 +111,7 @@ describe('AutoNegotiateModal', () => {
     expect(input).toHaveValue('¥5,800')
     expect(screen.getByText(/最大 4 往復/)).toBeInTheDocument()
     // 上限が出品者に見えるときがあることを、はじめから書いておく
-    expect(screen.getByText(/不成立のときや、上限が出品価格の7割以下のときは、最後の提示として表示されます/)).toBeInTheDocument()
+    expect(screen.getByText(/不成立のときは、最後の提示として表示されます/)).toBeInTheDocument()
     expect(screen.getByText('AI の適正価格の目安:¥5,600')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'この金額を上限にする' }))

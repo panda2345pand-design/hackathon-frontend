@@ -67,8 +67,10 @@ describe('PlaygroundPage(規則の試し台)', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: '不成立になる例' }))
 
     expect(await screen.findByText('不成立', {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(screen.getByText(/上限が最低価格より低いため/)).toBeInTheDocument()
-    expect(calls[0].body).toEqual({ list_price: 5000, min_price: 4000, max_price: 3500 })
+    // 両方の数字を入れた本人が見ているので、どれだけ届かなかったかを出す
+    expect(screen.getByText(/買い手の上限 ¥3,900 が、売り手の最低価格 ¥4,200 に ¥300 届きませんでした/)).toBeInTheDocument()
+    expect(screen.getByText(/実際の交渉では、相手の限度額に関わる金額は表示しません/)).toBeInTheDocument()
+    expect(calls[0].body).toEqual({ list_price: 5000, min_price: 4200, max_price: 3900 })
   })
 
   it('最低価格が出品価格より高いと、送らずに欄の下で知らせる', async () => {

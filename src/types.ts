@@ -225,37 +225,54 @@ export interface NegotiateResponse {
 
 // ---- AI のしくみ(GET /ai/info)----
 
-/** 交渉の成績表の、1 つの規則ぶん(直す前 / 直した後)の数字。割合は 0〜1 */
-export interface NegotiationReportSide {
+/** 上限を低めに入れる買い手は得か(交渉の成績表)。割合は 0〜1 */
+export interface NegotiationLowball {
+  /** 本当の上限から下げた割合(0 = 正直に入れる) */
+  cut: number
+  /** 合意できたはずなのに、不成立になる割合 */
+  no_deal_rate: number
+  /** 得((本当の上限 − 合意額)÷ 本当の上限)の平均。不成立は 0 として入れる */
+  gain_mean: number
+  /** 成立したときだけの、得の平均 */
+  gain_when_agreed_mean: number
+}
+
+/** 仮定(最低価格と上限の置き方)1 つぶんの、いまの規則の結果。割合は 0〜1 */
+export interface NegotiationReportCondition {
+  key: string
+  /** 利用者向けの短い名前(例「ふつうの出品」) */
+  label: string
+  /** 利用者向けの、仮定の説明 */
+  assumption: string
+  runs: number
+  /** 合意できる組(上限 ≥ 最低価格)の数 */
+  feasible: number
+  agreed: number
+  /** 最低価格割れ・上限超えなど、安全に反した合意の件数 */
+  unsafe: number
+  /** 買い手の得:合意額が、上限より平均で何割安いか */
+  buyer_saving_mean: number
+  /** 合意額が、出品価格より平均で何割安いか */
+  discount_mean: number
+  /** 売り手の得:合意額が、最低価格より平均で何割高いか */
+  seller_gain_mean: number
   /** 分け合える幅(買い手の上限 − 売り手の最低価格)のうち、売り手が取った割合の平均 */
   seller_share_mean: number
   /** 買い手の上限ちょうどの合意(買い手の得が 0 円)の割合 */
   at_max_rate: number
   /** 最低価格ちょうどの合意(売り手の得が 0 円)の割合 */
   at_floor_rate: number
+  /** 分け合える幅が 200 円以上ある組のうち、どちらかが幅を全部取った合意の割合 */
+  one_sided_rate: number
+  lowball: NegotiationLowball[]
+  /** 2 往復目からの提示のうち、前の往復と同じ金額だった割合(限度に達した AI が動けない往復) */
+  still_rate: number
   /** 合意のあと、買い手が最低価格を 1 回で言い当てられる割合 */
   guess_rate: number
-  /** 合意のあと、買い手に残る有力な最低価格の候補の数(中央値) */
-  likely_candidates: number
   /** 合意したとき、出品者が交渉の記録から買い手の上限を読み取れる割合 */
   buyer_max_known_rate: number
-  /** 最低価格割れ・上限超えなど、安全に反した合意の件数 */
-  unsafe: number
-}
-
-/** 仮定(最低価格と上限の置き方)1 つぶんの結果 */
-export interface NegotiationReportCondition {
-  key: string
-  label: string
-  assumption: string
-  runs: number
-  /** 合意できる組(上限 ≥ 最低価格)の数 */
-  feasible: number
-  agreed: number
-  before: NegotiationReportSide
-  after: NegotiationReportSide
   /** わざと不成立にして探る買い手が、最低価格を言い当てる割合 */
-  probing: { after_1_no_deal: number; after_5_no_deals: number; seed_known: number }
+  probing: { after_1_no_deal: number; after_5_no_deals: number }
 }
 
 /** 交渉の規則のシミュレーション(人の交渉のデータではない)。測った数字が無いときは available: false だけ */
@@ -266,7 +283,6 @@ export type NegotiationReport =
       what: string
       runs_per_condition: number
       secrecy_runs_per_condition: number
-      settle_share: [number, number]
       conditions: NegotiationReportCondition[]
     }
 

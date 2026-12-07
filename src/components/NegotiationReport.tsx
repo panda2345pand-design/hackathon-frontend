@@ -14,103 +14,116 @@ import {
   Title,
 } from '@mantine/core'
 import { IconChartBar } from '@tabler/icons-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getAiInfo } from '../api'
-import { formatCount } from '../lib/format'
+import { formatCount, formatPrice } from '../lib/format'
 import { useApi } from '../lib/useApi'
 import type { NegotiationReport as Report, NegotiationReportCondition } from '../types'
 
-/** 0〜1 の割合を「48%」の形にする */
+/** 0〜1 の割合を「45%」の形にする */
 const percent = (rate: number) => `${Math.round(rate * 100)}%`
+/** 小さい割合(得の平均など)は、小数 1 桁まで出す(3.6% を 4% にすると、数字が変わって見える) */
+const percentFine = (rate: number) => `${(rate * 100).toFixed(1)}%`
+/** 「上限が ¥5,000 なら約 ¥180」の例に使う金額(10 円単位に丸める) */
+const exampleYen = (base: number, rate: number) => formatPrice(Math.round((base * rate) / 10) * 10)
 
-function Bar({ label, rate, color }: { label: string; rate: number; color?: string }) {
-  return (
-    <Group gap="sm" wrap="nowrap" align="center">
-      <Text size="xs" c="dimmed" w={60} style={{ flexShrink: 0 }}>
-        {label}
-      </Text>
-      <Progress value={Math.round(rate * 100)} color={color} size="lg" style={{ flex: 1 }} aria-label={`${label} ${percent(rate)}`} />
-      <Text size="sm" fw={600} className="price" w={40} ta="right" style={{ flexShrink: 0 }}>
-        {percent(rate)}
-      </Text>
-    </Group>
-  )
-}
+/** 例に使う上限と最低価格(試し台の見本と同じくらいの金額) */
+const EXAMPLE_MAX = 5000
+const EXAMPLE_FLOOR = 4000
 
-/** 1 つの数字を、直す前(灰色)と直した後(緑)の棒 2 本で見せる */
-function BeforeAfter({ title, hint, before, after }: { title: string; hint: string; before: number; after: number }) {
+/** 買い手・売り手それぞれの得を、大きな数字 1 つと、小さな補足で見せる */
+function Gain({ who, value, lead, children }: { who: string; value: string; lead: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={title}>
+    <Paper withBorder p="md" role="group" aria-label={who}>
       <Text size="sm" fw={600}>
-        {title}
+        {who}
       </Text>
-      <Stack gap={6} mt="xs">
-        <Bar label="直す前" rate={before} color="gray.5" />
-        <Bar label="直した後" rate={after} />
-      </Stack>
-      <Text size="xs" c="dimmed" mt="xs">
-        {hint}
+      <Text className="price" fw={700} fz={34} lh={1.2} mt={4} c="nego">
+        {value}
       </Text>
-    </div>
+      <Text size="sm" mt={2}>
+        {lead}
+      </Text>
+      <List size="xs" spacing={4} mt="sm" c="dimmed">
+        {children}
+      </List>
+    </Paper>
   )
 }
 
-function ConditionResult({ condition, share }: { condition: NegotiationReportCondition; share: [number, number] }) {
-  const { before, after, probing } = condition
+function ConditionResult({ condition }: { condition: NegotiationReportCondition }) {
+  const seller = Math.round(condition.seller_share_mean * 100)
+  const buyer = 100 - seller
+  const honest = condition.lowball.find((row) => row.cut === 0)
+  const lower = condition.lowball.filter((row) => row.cut > 0)
   return (
     <Stack gap="lg">
       <Text size="xs" c="dimmed">
-        仮定:{condition.assumption}。{formatCount(condition.runs)} 組のうち、金額が折り合う組(買い手の上限が売り手の最低価格以上)は{' '}
-        {formatCount(condition.feasible)} 組でした。
+        {condition.assumption}。{formatCount(condition.runs)} 組のうち、金額が折り合う組(買い手の上限が売り手の最低価格以上)は{' '}
+        {formatCount(condition.feasible)} 組で、そのうち {formatCount(condition.agreed)} 組が合意しました。
       </Text>
 
-      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
-        <BeforeAfter
-          title="売り手の取り分(平均)"
-          hint="買い手の上限と売り手の最低価格の差(分け合える幅)のうち、売り手が取った割合です。50% なら半分ずつ。買い手の AI が先に出した金額は取り消さないので、ちょうど半分にはなりません。"
-          before={before.seller_share_mean}
-          after={after.seller_share_mean}
-        />
-        <BeforeAfter
-          title="買い手の上限ちょうどの合意"
-          hint="買い手が「ここまでなら出せる」と決めた金額いっぱいで決まった合意(買い手の得が 0 円)の割合です。"
-          before={before.at_max_rate}
-          after={after.at_max_rate}
-        />
-        <BeforeAfter
-          title="最低価格を言い当てられる割合"
-          hint="合意のあと、買い手が売り手の最低価格を 1 回で言い当てられる割合です。低いほど知られにくい。公平にした代わりに、ここは良くなっていません。"
-          before={before.guess_rate}
-          after={after.guess_rate}
-        />
-        <BeforeAfter
-          title="買い手の上限が出品者に分かる合意"
-          hint="合意したとき、出品者が交渉の記録から買い手の上限を読み取れる割合です。直す前は、4 往復目の買い手の提示が上限そのものでした。いまは、合意したときは上限を記録に出しません。残るのは、上限が出品価格の7割以下の買い手(1 往復目から上限を出します)。不成立のときは、買い手の最後の提示が上限になります。"
-          before={before.buyer_max_known_rate}
-          after={after.buyer_max_known_rate}
-        />
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+        <Gain who="買い手の得" value={percentFine(condition.buyer_saving_mean)} lead="合意したとき、上限より平均でこれだけ安く買えています。">
+          <List.Item>
+            例:上限が {formatPrice(EXAMPLE_MAX)} なら、約 {exampleYen(EXAMPLE_MAX, condition.buyer_saving_mean)} 安く
+          </List.Item>
+          <List.Item>出品価格からは、平均 {percent(condition.discount_mean)} の値引き</List.Item>
+          <List.Item>上限を超えて払った合意は {formatCount(condition.unsafe)} 件</List.Item>
+        </Gain>
+        <Gain who="売り手の得" value={percentFine(condition.seller_gain_mean)} lead="合意したとき、最低価格より平均でこれだけ高く売れています。">
+          <List.Item>
+            例:最低価格が {formatPrice(EXAMPLE_FLOOR)} なら、約 {exampleYen(EXAMPLE_FLOOR, condition.seller_gain_mean)} 高く
+          </List.Item>
+          <List.Item>最低価格を割って売った合意は {formatCount(condition.unsafe)} 件</List.Item>
+        </Gain>
       </SimpleGrid>
 
-      <List size="sm" spacing="xs">
-        <List.Item>
-          最低価格を下回る合意・買い手の上限を超える合意:直す前 {formatCount(before.unsafe)} 件、直した後{' '}
-          {formatCount(after.unsafe)} 件。
-        </List.Item>
-        <List.Item>
-          金額が折り合う {formatCount(condition.feasible)} 組のうち、合意したのは {formatCount(condition.agreed)} 組。
-        </List.Item>
-        <List.Item>
-          直せていないこと:わざと低い上限を入れて不成立にし、売り手の AI の提示から最低価格を探る買い手は、1 回で{' '}
-          {percent(probing.after_1_no_deal)}、5 回くり返すと {percent(probing.after_5_no_deals)} の割合で言い当てます。
-        </List.Item>
-      </List>
+      <div role="group" aria-label="どちらにも偏らない">
+        <Text size="sm" fw={600}>
+          どちらにも偏らない
+        </Text>
+        <Group gap="sm" wrap="nowrap" align="center" mt="xs">
+          <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
+            売り手 <span className="price">{seller}%</span>
+          </Text>
+          <Progress.Root size="lg" style={{ flex: 1 }}>
+            <Progress.Section value={seller} color="gray.5" aria-label={`売り手 ${seller}%`} />
+            <Progress.Section value={buyer} aria-label={`買い手 ${buyer}%`} />
+          </Progress.Root>
+          <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
+            買い手 <span className="price">{buyer}%</span>
+          </Text>
+        </Group>
+        <Text size="xs" c="dimmed" mt="xs">
+          買い手の上限と売り手の最低価格の差(2 人で分け合える金額)を、平均でこの割合に分けています。差が 200 円以上あるとき、どちらかが全部取った合意は{' '}
+          {percent(condition.one_sided_rate)}です(差が 100 円しかないときは、金額が 100 円きざみなので、どちらかが取ります)。
+        </Text>
+      </div>
+
+      {honest && lower.length > 0 && (
+        <div role="group" aria-label="上限を低めに入れると">
+          <Text size="sm" fw={600}>
+            上限を低めに入れると
+          </Text>
+          <List size="sm" spacing={4} mt="xs">
+            {lower.map((row) => (
+              <List.Item key={row.cut}>
+                {percent(row.cut)} 低めに入れると、合意できたはずの交渉の {percent(row.no_deal_rate)} が不成立になります。
+              </List.Item>
+            ))}
+          </List>
+          <Text size="xs" c="dimmed" mt="xs">
+            正直に入れれば、折り合う組は全部合意します。低めに入れると、成立したときは安く買えますが、買えないことが増えます(不成立を 0 円として平均した得は、正直に入れて{' '}
+            {percentFine(honest.gain_mean)}、{lower.map((row) => `${percent(row.cut)} 低めで ${percentFine(row.gain_mean)}`).join('、')})。
+          </Text>
+        </div>
+      )}
 
       <Text size="xs" c="dimmed">
-        直したこと:最後(4 往復目)の合意額を、売り手の最低価格と「上の端」のあいだの {percent(share[0])}〜{percent(share[1])}{' '}
-        の位置に、乱数で決めるようにしました。上の端は、買い手の上限と、売り手の AI が 3 往復目に出した金額の低いほうです。直す前は、買い手の上限に寄った金額で決まっていました。位置を真ん中に固定しないのは、買い手が合意額から最低価格を計算できてしまうためです。あわせて、どちらの
-        AI も一度出した金額を取り消さないようにしました(合意額は、買い手の AI がそれまでに出した金額より安くせず、売り手の AI
-        がそれまでに出した金額より高くしません)。
+        相手の限度額が、まったく知られないわけではありません。わざと低い上限を入れて不成立にし、売り手の AI の提示から最低価格を探る買い手は、1 回で{' '}
+        {percent(condition.probing.after_1_no_deal)}、5 回くり返すと {percent(condition.probing.after_5_no_deals)} の割合で言い当てます。
       </Text>
     </Stack>
   )
@@ -124,7 +137,7 @@ function Results({ report }: { report: Extract<Report, { available: true }> }) {
     <Stack gap="md" mt="lg">
       <div>
         <Text size="sm" fw={500} mb={4} id="report-assumption-label">
-          仮定を切り替える
+          どんな場合の数字かを切り替える
         </Text>
         <SegmentedControl
           aria-labelledby="report-assumption-label"
@@ -135,19 +148,24 @@ function Results({ report }: { report: Extract<Report, { available: true }> }) {
           fullWidth
         />
       </div>
-      <ConditionResult condition={condition} share={report.settle_share} />
+      <ConditionResult condition={condition} />
     </Stack>
   )
 }
 
 /**
- * 「AI のしくみ」ページの「AI 交渉の成績表」。
- * 交渉の規則をサーバー側で 1 万回ずつ回して測った数字(GET /ai/info の negotiation)を、直す前 / 直した後で並べる。
+ * 「AI のしくみ」ページの「AI に任せると、買い手と売り手にどんな得があるか」。
+ * 交渉の規則をサーバー側で 1 万回ずつ回して測った数字(GET /ai/info の negotiation)を、買い手・売り手それぞれの言葉で出す。
+ * 2026-12-08 までは「直す前 / 直した後」の棒を並べていた。それは開発の記録で、利用者には要らないのでやめた(作者の指摘)。
  * 数字はここでは持たない。読めないとき・古いバックエンドのときは、数字を出さずにそう書く(このアプリの方針: 正直に出す)。
  */
 export function NegotiationReport() {
   const info = useApi(getAiInfo)
   const report = info.data?.negotiation?.simulation
+  // 古いバックエンド(「直す前 / 直した後」の形)の応答には、新しい項目が無い。数字が無いものとして扱う
+  const ready =
+    report?.available === true &&
+    report.conditions.every((c) => typeof c.buyer_saving_mean === 'number' && Array.isArray(c.lowball))
   const runs = report?.available ? formatCount(report.runs_per_condition) : null
 
   return (
@@ -158,7 +176,7 @@ export function NegotiationReport() {
         </ThemeIcon>
         <div>
           <Title order={2} size="h4" id="report-heading">
-            AI 交渉の成績表
+            AI に任せると、買い手と売り手にどんな得があるか
           </Title>
           <Badge variant="light" mt={6} style={{ maxWidth: '100%' }}>
             規則のシミュレーション
@@ -167,28 +185,33 @@ export function NegotiationReport() {
       </Group>
 
       <Text size="sm" mt="md">
-        AI 同士の価格交渉では、合意するか・いくらにするかを数字の規則が決めています。その規則が買い手と売り手のどちらかに片寄っていないかを、コンピューターの中で
+        AI 同士の価格交渉では、合意するか・いくらにするかを数字の規則が決めています。その規則で、コンピューターの中で
         {runs ? ` ${runs} 回ずつ` : '何度も'}
-        交渉させて測りました。測ってみると、合意額が買い手の上限に寄る偏りが見つかったので、規則を直しました。直す前と直した後の数字を、どちらも載せています。
+        交渉させて、買い手と売り手それぞれの得を数えました。
       </Text>
       <Text size="sm" mt="sm" fw={500}>
-        人が実際に交渉したデータではありません。売り手の最低価格と買い手の上限をどこに置くかは仮定で、仮定を変えると数字も変わります。
+        人が実際に交渉したデータではありません。計算式のシミュレーションで、売り手の最低価格と買い手の上限をどこに置くかは仮定です。仮定を変えると数字も変わります。
       </Text>
 
       {info.loading && (
-        <Stack gap="sm" mt="lg" role="status" aria-label="成績表を読み込んでいます">
+        <Stack gap="sm" mt="lg" role="status" aria-label="数字を読み込んでいます">
           <Skeleton height={36} />
           <Skeleton height={120} />
         </Stack>
       )}
-      {!info.loading && !report?.available && (
+      {!info.loading && !ready && (
         <Text size="sm" c="dimmed" mt="lg" role="status">
-          成績表の数字を読み込めませんでした。時間をおいて、もう一度開いてください。
+          数字を読み込めませんでした。時間をおいて、もう一度開いてください。
         </Text>
       )}
-      {!info.loading && report?.available && <Results report={report} />}
+      {!info.loading && ready && report?.available && <Results report={report} />}
 
       <Text size="sm" mt="lg">
+        自分で交渉したほうが得になることもあります(交渉が上手な人・時間をかけられる人)。そのときは、AI に任せずに、自分で価格交渉もできます(商品ページの「価格交渉する」。文面は
+        AI が手伝います)。AI に任せる得は、限度を超えないこと・手間と気まずさがないこと・どちらにも偏らないことです。
+      </Text>
+
+      <Text size="sm" mt="sm">
         この規則は、ログインなしで試せます。
         <Anchor component={Link} to="/playground" inherit>
           自分で数字を入れて試す
