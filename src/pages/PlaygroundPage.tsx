@@ -22,10 +22,14 @@ const LABELS: Record<Field, string> = {
   max_price: '買い手の上限',
 }
 
-/** 見本の数字。デモで入力の手間を省くため(どちらの結果になるかは「上限 >= 最低価格」だけで決まる) */
+/**
+ * 見本の数字。デモで入力の手間を省くため(どちらの結果になるかは「上限 >= 最低価格」だけで決まる)。
+ * 「不成立になる例」は、両方が歩み寄って近づくが、あと少し(¥300)届かない数字にしてある
+ * (2026-12-07 の夜までは上限 ¥3,500 で、買い手が 4 往復とも ¥3,500 のままだった)
+ */
 const SAMPLES: { label: string; values: NegotiationPreviewInput }[] = [
   { label: '合意する例', values: { list_price: 5000, min_price: 4000, max_price: 4500 } },
-  { label: '不成立になる例', values: { list_price: 5000, min_price: 4000, max_price: 3500 } },
+  { label: '不成立になる例', values: { list_price: 5000, min_price: 4200, max_price: 3900 } },
   { label: '上限 = 最低価格の例', values: { list_price: 5000, min_price: 4000, max_price: 4000 } },
 ]
 
@@ -154,7 +158,7 @@ export function PlaygroundPage({ stepMs = 500 }: { stepMs?: number }) {
         <form onSubmit={submit} noValidate>
           <Stack gap="md">
             <Text size="sm" lh={1.7}>
-              本番では、売り手の最低価格は、買い手に表示されません。買い手の上限も、合意したときは出品者に表示されません(不成立のときや、上限が出品価格の7割以下のときは、最後の提示として表示されます)。ここでは、売り手と買い手それぞれの条件を決めて試せます。
+              本番では、売り手の最低価格は、買い手に表示されません。買い手の上限も、合意したときは出品者に表示されません(不成立のときは、最後の提示として表示されます)。ここでは、売り手と買い手それぞれの条件を決めて試せます。
             </Text>
             <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
               {yenInput('list_price', '商品ページに出る金額')}
@@ -250,9 +254,19 @@ export function PlaygroundPage({ stepMs = 500 }: { stepMs?: number }) {
                 </Badge>
                 <Text fw={600}>金額が合いませんでした</Text>
               </Group>
-              <Text size="sm" mt={6}>
-                {tried.max_price < tried.min_price ? '上限が最低価格より低いため、' : ''}
-                {result.rounds.length} 往復しても折り合いませんでした。
+              {/* 試し台では、両方の数字を入れた本人が見ているので、どれだけ届かなかったかを出す(本番の交渉では、相手の限度額に関わるので出さない) */}
+              {tried.max_price < tried.min_price ? (
+                <Text size="sm" mt={6} className="price">
+                  {result.rounds.length} 往復しても折り合いませんでした。買い手の上限 {formatPrice(tried.max_price)} が、売り手の最低価格{' '}
+                  {formatPrice(tried.min_price)} に {formatPrice(tried.min_price - tried.max_price)} 届きませんでした。
+                </Text>
+              ) : (
+                <Text size="sm" mt={6}>
+                  {result.rounds.length} 往復しても折り合いませんでした。
+                </Text>
+              )}
+              <Text size="xs" c="dimmed" mt={4}>
+                実際の交渉では、相手の限度額に関わる金額は表示しません。
               </Text>
             </div>
           )}

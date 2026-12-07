@@ -12,7 +12,7 @@ const AGREED: NegotiationPreview = {
   list_price: 5000,
   rounds: [
     { round: 1, buyer_offer: 3500, buyer_message: 'はじめまして。', seller_ask: 4800, seller_message: 'ご提案ありがとうございます。' },
-    { round: 2, buyer_offer: 4400, buyer_message: 'では、¥4,400では。', seller_ask: 4200, seller_message: 'ありがとうございます。' },
+    { round: 2, buyer_offer: 4300, buyer_message: 'では、¥4,300では。', seller_ask: 4300, seller_message: 'ありがとうございます。' },
   ],
   source: 'fallback',
   rule: '合意するかどうかは、買い手の上限が売り手の最低価格以上かどうかだけで決まります。',
@@ -55,9 +55,10 @@ describe('PlaygroundPage(規則の試し台)', () => {
     })
     // 呼び名は「買い手の AI / 売り手の AI」(どちらの席でもないので「あなたの AI」にしない)
     expect(await within(results).findByText('売り手の AI', {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(await within(results).findByText('¥4,300', {}, { timeout: 4000 })).toBeInTheDocument()
+    // 合意した往復は、買い手の提示 = 売り手の提示 = 合意額(吹き出し 2 つと、合意の枠に同じ金額が出る)
+    expect(await within(results).findByText(/最低価格 ¥4,000 以上・上限 ¥4,600 以下の金額です/, {}, { timeout: 4000 })).toBeInTheDocument()
     expect(within(results).getByText('合意')).toBeInTheDocument()
-    expect(within(results).getByText(/最低価格 ¥4,000 以上・上限 ¥4,600 以下の金額です/)).toBeInTheDocument()
+    expect(within(results).getAllByText('¥4,300')).toHaveLength(3)
   })
 
   it('見本の「不成立になる例」を押すと、その数字で送り、不成立と出る', async () => {
@@ -67,8 +68,10 @@ describe('PlaygroundPage(規則の試し台)', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: '不成立になる例' }))
 
     expect(await screen.findByText('不成立', {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(screen.getByText(/上限が最低価格より低いため/)).toBeInTheDocument()
-    expect(calls[0].body).toEqual({ list_price: 5000, min_price: 4000, max_price: 3500 })
+    // 両方の数字を入れた本人が見ているので、どれだけ届かなかったかを出す
+    expect(screen.getByText(/買い手の上限 ¥3,900 が、売り手の最低価格 ¥4,200 に ¥300 届きませんでした/)).toBeInTheDocument()
+    expect(screen.getByText(/実際の交渉では、相手の限度額に関わる金額は表示しません/)).toBeInTheDocument()
+    expect(calls[0].body).toEqual({ list_price: 5000, min_price: 4200, max_price: 3900 })
   })
 
   it('最低価格が出品価格より高いと、送らずに欄の下で知らせる', async () => {
