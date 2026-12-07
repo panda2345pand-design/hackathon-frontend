@@ -9,6 +9,7 @@ import {
   Paper,
   ScrollArea,
   Skeleton,
+  SimpleGrid,
   Stack,
   Text,
   Title,
@@ -331,10 +332,12 @@ function ItemDetailView({ id }: { id: string }) {
                     </Text>
                   </div>
                 )}
-                <Group grow gap="sm">
+                {/* スマホ幅では 2 つを縦に並べる。横に並べると「この金額で購入する」が右で切れる */}
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
                   {/* 画面でいちばん目立つボタンは 1 つにする。AI 交渉を出しているあいだは、購入を灰色の面のボタンにする */}
                   <Button
                     size="md"
+                    fullWidth
                     variant={showAutoNegotiate ? 'default' : 'filled'}
                     onClick={() => requireLogin() && purchase.open()}
                   >
@@ -342,13 +345,14 @@ function ItemDetailView({ id }: { id: string }) {
                   </Button>
                   <Button
                     size="md"
+                    fullWidth
                     variant="default"
                     leftSection={<IconMessageDollar size={18} aria-hidden />}
                     onClick={() => requireLogin() && negotiate.open()}
                   >
                     価格交渉する
                   </Button>
-                </Group>
+                </SimpleGrid>
                 {!user && (
                   <Text size="xs" c="dimmed">
                     購入と価格交渉にはログインが必要です。
