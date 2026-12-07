@@ -206,6 +206,57 @@ export interface NegotiateResponse {
   source: AiSource
 }
 
+// ---- AI のしくみ(GET /ai/info)----
+
+/** 交渉の成績表の、1 つの規則ぶん(直す前 / 直した後)の数字。割合は 0〜1 */
+export interface NegotiationReportSide {
+  /** 分け合える幅(買い手の上限 − 売り手の最低価格)のうち、売り手が取った割合の平均 */
+  seller_share_mean: number
+  /** 買い手の上限ちょうどの合意(買い手の得が 0 円)の割合 */
+  at_max_rate: number
+  /** 最低価格ちょうどの合意(売り手の得が 0 円)の割合 */
+  at_floor_rate: number
+  /** 合意のあと、買い手が最低価格を 1 回で言い当てられる割合 */
+  guess_rate: number
+  /** 合意のあと、買い手に残る有力な最低価格の候補の数(中央値) */
+  likely_candidates: number
+  /** 最低価格割れ・上限超えなど、安全に反した合意の件数 */
+  unsafe: number
+}
+
+/** 仮定(最低価格と上限の置き方)1 つぶんの結果 */
+export interface NegotiationReportCondition {
+  key: string
+  label: string
+  assumption: string
+  runs: number
+  /** 合意できる組(上限 ≥ 最低価格)の数 */
+  feasible: number
+  agreed: number
+  before: NegotiationReportSide
+  after: NegotiationReportSide
+  /** わざと不成立にして探る買い手が、最低価格を言い当てる割合 */
+  probing: { after_1_no_deal: number; after_5_no_deals: number; seed_known: number }
+}
+
+/** 交渉の規則のシミュレーション(人の交渉のデータではない)。測った数字が無いときは available: false だけ */
+export type NegotiationReport =
+  | { available: false }
+  | {
+      available: true
+      what: string
+      runs_per_condition: number
+      secrecy_runs_per_condition: number
+      settle_share: [number, number]
+      conditions: NegotiationReportCondition[]
+    }
+
+/** どの AI が何で動いているか。negotiation は 2026-12-07 に増えた項目(古いバックエンドには無い) */
+export interface AiInfo {
+  gemini: { connected: boolean; model: string }
+  negotiation?: { rule: string; simulation: NegotiationReport }
+}
+
 // ---- 入力 ----
 
 export interface ItemListQuery {

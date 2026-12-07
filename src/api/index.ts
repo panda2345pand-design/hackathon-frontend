@@ -1,4 +1,5 @@
 import type {
+  AiInfo,
   AutoNegotiation,
   CategoriesResponse,
   ClustersResponse,
@@ -113,3 +114,6 @@ export const aiNegotiate = (itemId: string, amount: number) =>
 
 export const aiDescribeImage = (imageId: string) =>
   request<DescribeImageResponse>('/ai/describe-image', { method: 'POST', body: { image_id: imageId } })
+
+/** どの AI が何で動いているかと、交渉の成績表(ログインなしで読める) */
+export const getAiInfo = () => request<AiInfo>('/ai/info')

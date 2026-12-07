@@ -10,6 +10,7 @@ import {
   type Icon,
 } from '@tabler/icons-react'
 import { AiSourceBadge } from '../components/AiSourceBadge'
+import { NegotiationReport } from '../components/NegotiationReport'
 
 interface Feature {
   icon: Icon
@@ -27,7 +28,7 @@ const FEATURES: Feature[] = [
     where: '商品ページの「AI に交渉を任せる」(出品者が最低価格を設定した商品)',
     engine: '数字の規則(合意と金額)+ Gemini(せりふ)',
     what: '買い手は「出せる上限」を、出品者は「最低価格」を、それぞれ自分の AI にだけ伝えます。2 つの AI が最大 4 往復して、金額が合えば合意します。相手の限度額は、相手には見せません。',
-    note: '合意するか・いくらにするかは、説明できるように数字の規則だけで決めています(毎往復、決まった幅で歩み寄り、買い手の提示が売り手の提示以上になったら中間の金額で合意)。Gemini が書くのは各往復のせりふだけで、金額は決めません。決め方の文は、結果の画面に毎回出します。',
+    note: '合意するか・いくらにするかは、説明できるように数字の規則だけで決めています(歩み寄る幅は毎回変え、買い手の提示が売り手の提示以上になったら中間の金額で合意。最後の往復まで進んだら、最低価格と上限のあいだの金額で合意)。Gemini が書くのは各往復のせりふだけで、金額は決めません。決め方の文は、結果の画面に毎回出します。この規則を測った結果は、下の「AI 交渉の成績表」にあります。',
   },
   {
     icon: IconCamera,
@@ -119,6 +120,8 @@ export function AboutAiPage() {
           </Paper>
         ))}
       </SimpleGrid>
+
+      <NegotiationReport />
 
       <Paper withBorder p="lg" component="section" aria-labelledby="honest-heading">
         <Title order={2} size="h4" id="honest-heading">
