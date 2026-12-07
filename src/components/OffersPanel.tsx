@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { acceptOffer, listItemOffers, rejectOffer } from '../api'
 import { notifyError, notifySuccess } from '../lib/errors'
 import { OFFER_STATUS_LABEL, formatDate, formatPrice } from '../lib/format'
+import { concernsItem, useRealtimeEvent } from '../lib/realtime'
 import { useApi } from '../lib/useApi'
 import type { ItemDetail, Offer } from '../types'
 import { ErrorState } from './EmptyState'
@@ -17,6 +18,10 @@ interface OffersPanelProps {
 /** 出品者だけに見える「届いた価格交渉」。承諾・見送りができる */
 export function OffersPanel({ item, onChanged }: OffersPanelProps) {
   const offers = useApi(() => listItemOffers(item.id), item.id)
+  // 新しい交渉が届いた・AI が合意した、のお知らせが届いたら(または、切れていた接続がつながり直したら)、一覧を読み直す
+  useRealtimeEvent((event) => {
+    if (concernsItem(event, item.id)) offers.reload()
+  })
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const respond = async (offer: Offer, action: 'accept' | 'reject') => {

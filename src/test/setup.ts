@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+import { FakeWebSocket } from './fakeWebSocket'
 
 // findBy / waitFor の待ち時間を 1 秒 → 3 秒にする。CI や、ほかの処理と同時に走るときに、
 // 画面の更新が 1 秒に間に合わずテストがたまに落ちた(2026-11-15、お知らせのベルのテスト)
@@ -34,8 +35,12 @@ Object.defineProperty(document, 'fonts', {
   value: { addEventListener: () => {}, removeEventListener: () => {} },
 })
 
+// 本物の WebSocket でテスト中にサーバーへつなぎにいかないよう、差しかえる(つながらないままの WebSocket)
+globalThis.WebSocket = FakeWebSocket as unknown as typeof WebSocket
+
 afterEach(() => {
   cleanup()
+  FakeWebSocket.instances = []
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })

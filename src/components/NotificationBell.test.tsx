@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { jsonResponse, mockFetch, renderPage } from '../test/helpers'
+import { connectRealtime, jsonResponse, mockFetch, renderPage, resetRealtimeToken } from '../test/helpers'
 import type { NotificationsResponse } from '../types'
 import { AppLayout } from './AppLayout'
 import { NotificationBell } from './NotificationBell'
@@ -38,6 +38,7 @@ function setVisibility(state: 'visible' | 'hidden') {
 
 afterEach(() => {
   vi.useRealTimers()
+  resetRealtimeToken()
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
 })
 
@@ -102,6 +103,40 @@ describe('NotificationBell', () => {
     setVisibility('visible')
     await act(() => vi.advanceTimersByTimeAsync(0))
     expect(count()).toBe(3)
+  })
+
+  it('WebSocket がつながったら 30 秒ごとをやめ、合図が来たらすぐ読む。切れたら 30 秒ごとに戻る', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let unread = 0
+    const { calls } = mockFetch({
+      'GET /me/notifications': () => jsonResponse(200, { ...UNREAD, unread_count: unread }),
+    })
+    const count = () => calls.filter((c) => c.key === 'GET /me/notifications').length
+    renderPage(<NotificationBell />)
+
+    await screen.findByRole('button', { name: 'お知らせ' })
+    expect(count()).toBe(1)
+
+    // つながる: 取りこぼしが無いように 1 回読み、そのあとは 30 秒たっても読みにいかない
+    // (このテストは setInterval を止めているので、waitFor ではなく、時計を 0 秒進めて待つ)
+    const ws = await connectRealtime()
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(count()).toBe(2)
+    await act(() => vi.advanceTimersByTimeAsync(40_000)) // 30 秒を過ぎても読みにいかない
+    expect(count()).toBe(2)
+
+    // 合図が来たら、30 秒待たずにすぐ読む
+    unread = 1
+    act(() => ws.serverSend({ type: 'notification', notification_type: 'auto_negotiation_agreed', item_id: 'i1' }))
+    expect(await screen.findByRole('button', { name: 'お知らせ(未読 1 件)' })).toBeInTheDocument()
+    expect(count()).toBe(3)
+
+    // 切れたら、すぐ 1 回読んで、30 秒ごとに戻る
+    act(() => ws.serverClose(1006))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(count()).toBe(4)
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    expect(count()).toBe(5)
   })
 
   it('まだ API が無い(404)ときも、ベルは出したまま画面を壊さない', async () => {

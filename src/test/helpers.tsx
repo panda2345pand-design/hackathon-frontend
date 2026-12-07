@@ -1,11 +1,13 @@
 import { MantineProvider } from '@mantine/core'
-import { render } from '@testing-library/react'
+import { act, render, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
+import { setTokenProvider } from '../api'
 import { AuthContext, type AuthContextValue } from '../auth/context'
 import { theme } from '../theme'
 import type { ItemDetail } from '../types'
+import { FakeWebSocket } from './fakeWebSocket'
 
 export function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -79,4 +81,22 @@ export function makeItem(overrides: Partial<ItemDetail> = {}): ItemDetail {
     liked: false,
     ...overrides,
   }
+}
+
+/**
+ * WebSocket がつながって認証が通ったところまで進め、サーバー役の接続を返す。
+ * nth は何本目の接続か(つなぎ直しを試すときは 2。画面がつなぎ直すまで、本物の時計で約 1 秒待つ)。
+ * 使ったテストは、後片づけで resetRealtimeToken() を呼ぶ(トークンの取り出し方を元に戻す)。
+ */
+export async function connectRealtime(nth = 1): Promise<FakeWebSocket> {
+  setTokenProvider(() => Promise.resolve('dev:alice'))
+  await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(nth))
+  const ws = FakeWebSocket.last()
+  await act(async () => ws.serverOpen())
+  act(() => ws.serverSend({ type: 'ready' }))
+  return ws
+}
+
+export function resetRealtimeToken(): void {
+  setTokenProvider(() => Promise.resolve(null))
 }

@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react'
 import { listNegotiations, updateMinPrice } from '../api'
 import { notifyError, notifySuccess } from '../lib/errors'
 import { formatDate, formatPrice, parseYen } from '../lib/format'
+import { concernsItem, useRealtimeEvent } from '../lib/realtime'
 import { useApi } from '../lib/useApi'
 import type { ItemDetail } from '../types'
 import { AiSourceBadge } from './AiSourceBadge'
@@ -132,6 +133,10 @@ function MinPriceEditor({ item, onItemChanged }: SellerNegotiationPanelProps) {
 /** 出品者だけに見える「AI 同士の交渉」: 最低価格の設定と、AI が代わりに交渉した記録 */
 export function SellerNegotiationPanel({ item, onItemChanged }: SellerNegotiationPanelProps) {
   const records = useApi(() => listNegotiations(item.id), item.id)
+  // AI 同士の交渉が合意したお知らせが届いたら(または、切れていた接続がつながり直したら)、記録を読み直す(開いたままの画面に、結果がその場で出る)
+  useRealtimeEvent((event) => {
+    if (concernsItem(event, item.id)) records.reload()
+  })
   const list = records.data?.negotiations ?? []
 
   return (
