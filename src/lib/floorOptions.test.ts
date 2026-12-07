@@ -17,29 +17,29 @@ const amounts = (price: number | null, e = estimate(4200, 3500, 5000)) => floorO
 describe('floorOptions(最低価格の候補)', () => {
   it('出品価格が目安より高ければ、幅の下の端・中間・目安の 3 つ(中間は 100 円単位に切り捨て)', () => {
     expect(amounts(5000)).toEqual([
-      ['早く売る', 3500, false],
+      ['低め', 3500, false],
       ['ふつう', 3800, false],
-      ['粘る', 4200, false],
+      ['高め', 4200, false],
     ])
   })
 
-  it('出品価格を目安と同じにすると、粘るは出品価格と同じ(値下げしない)と書く', () => {
+  it('出品価格を目安と同じにすると、高めは出品価格と同じ(値下げしない)と書く', () => {
     const options = floorOptions(estimate(4200, 3500, 5000), 4200)
     expect(options.map((o) => o.amount)).toEqual([3500, 3800, 4200])
-    expect(options[2].reason).toBe('出品価格と同じです(AI は値下げしません)')
+    expect(options[2].reason).toBe('出品価格と同じです(AI はこの最低価格を下回る金額では合意しません)')
   })
 
   it('出品価格を超える候補は出品価格に合わせ、同じ金額になった候補は 1 つにまとめる', () => {
     const options = floorOptions(estimate(4200, 3500, 5000), 3700)
     expect(options.map((o) => [o.label, o.amount, o.capped])).toEqual([
-      ['早く売る', 3500, false],
-      ['ふつう・粘る', 3700, true],
+      ['低め', 3500, false],
+      ['ふつう・高め', 3700, true],
     ])
-    expect(options[1].reason).toBe('出品価格を超えるため、出品価格に合わせました(AI は値下げしません)')
+    expect(options[1].reason).toBe('出品価格を超えるため、出品価格に合わせました(AI はこの最低価格を下回る金額では合意しません)')
   })
 
   it('出品価格が目安の幅より安いと、候補は出品価格 1 つだけになる', () => {
-    expect(amounts(3000)).toEqual([['早く売る・ふつう・粘る', 3000, true]])
+    expect(amounts(3000)).toEqual([['低め・ふつう・高め', 3000, true]])
   })
 
   it('どの候補も出品価格以下・1 円以上の整数', () => {
@@ -60,7 +60,7 @@ describe('floorOptions(最低価格の候補)', () => {
 
   it('幅の下の端と目安が同じなら、その金額の候補にまとめる', () => {
     expect(amounts(5000, estimate(4200, 4200, 5000))).toEqual([
-      ['早く売る・ふつう・粘る', 4200, false],
+      ['低め・ふつう・高め', 4200, false],
     ])
   })
 

@@ -217,12 +217,12 @@ describe('SellPage(AI 交渉の最低価格)', () => {
     await user.type(screen.getByLabelText(/^価格/), '5000')
     const group = screen.getByRole('group', { name: '最低価格の候補' })
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      '早く売る ¥3,500',
+      '低め ¥3,500',
       'ふつう ¥3,800',
-      '粘る ¥4,200',
+      '高め ¥4,200',
     ])
     expect(within(group).queryByText(/%|人中/)).not.toBeInTheDocument()
-    expect(within(group).getByText(/米国のフリマのデータで学んだモデルの予測です/)).toBeInTheDocument()
+    expect(within(group).getByText(/米国のフリマのデータで学習したモデルの予測です/)).toBeInTheDocument()
 
     await user.click(within(group).getByRole('button', { name: 'ふつう ¥3,800' }))
     expect(screen.getByLabelText(/AI 交渉の最低価格/)).toHaveValue('¥3,800')
@@ -242,8 +242,8 @@ describe('SellPage(AI 交渉の最低価格)', () => {
     await user.click(screen.getByRole('button', { name: 'AI に価格を聞く' }))
 
     const group = await screen.findByRole('group', { name: '最低価格の候補' })
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['早く売る・ふつう・粘る ¥3,000'])
-    expect(within(group).getByText('出品価格を超えるため、出品価格に合わせました(AI は値下げしません)')).toBeInTheDocument()
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['低め・ふつう・高め ¥3,000'])
+    expect(within(group).getByText('出品価格を超えるため、出品価格に合わせました(AI はこの最低価格を下回る金額では合意しません)')).toBeInTheDocument()
     await user.click(within(group).getByRole('button'))
     expect(screen.getByLabelText(/AI 交渉の最低価格/)).toHaveValue('¥3,000')
   })
@@ -436,9 +436,9 @@ describe('SellPage(写真)', () => {
     expect(screen.getByLabelText(/^価格/)).toHaveValue('¥4,200')
     const group = screen.getByRole('group', { name: '最低価格の候補' })
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      '早く売る ¥3,500',
+      '低め ¥3,500',
       'ふつう ¥3,800',
-      '粘る ¥4,200',
+      '高め ¥4,200',
     ])
   })
 

@@ -258,7 +258,7 @@ export function SellPage() {
   }
 
   const predicted = estimate?.available ? estimate.predicted_price : null
-  // 最低価格の候補(早く売る/ふつう/粘る)。どれも価格以下(最低価格は価格以下という決まりのため)
+  // 最低価格の候補(低め/ふつう/高め)。どれも価格以下(最低価格は価格以下という決まりのため)
   const typedPrice = parseYen(form.values.price)
   const floorCandidates = floorOptions(estimate, typedPrice)
   const typedMinPrice = parseYen(form.values.min_price)
@@ -510,7 +510,7 @@ export function SellPage() {
               {floorCandidates.length > 0 && (
                 <Stack gap={6} mt="sm" role="group" aria-label="最低価格の候補">
                   <Text size="xs" fw={500} c="dimmed">
-                    迷ったら:AI の目安から出した候補(押すと最低価格に入ります)
+                    迷ったら、AI の目安をもとにした候補から選べます(選ぶと最低価格に入ります)
                   </Text>
                   {/* 理由の幅が足りないとき(スマホで、まとめた候補の名前が長いとき)は、理由をボタンの下に回す */}
                   {floorCandidates.map((option) => (
@@ -533,7 +533,7 @@ export function SellPage() {
                     </Group>
                   ))}
                   <Text size="xs" c="dimmed">
-                    AI の目安は米国のフリマのデータで学んだモデルの予測です。日本の相場や、売れることを保証するものではありません。
+                    米国のフリマのデータで学習したモデルの予測です。日本の相場を反映しているとは限らず、売れる保証もありません。
                   </Text>
                 </Stack>
               )}
