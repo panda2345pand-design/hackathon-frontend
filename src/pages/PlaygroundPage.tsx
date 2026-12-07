@@ -102,7 +102,11 @@ export function PlaygroundPage({ stepMs = 500 }: { stepMs?: number }) {
     event.preventDefault()
     const { input, errors: found } = validate(values)
     if (!input) {
+      // 前の結果を残すと、いま入れた(間違った)数字の結果に見えるので消す
       setErrors(found)
+      setFailure(null)
+      setResult(null)
+      setVisible(0)
       return
     }
     void run(input)

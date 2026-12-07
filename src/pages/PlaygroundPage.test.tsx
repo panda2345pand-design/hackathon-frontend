@@ -88,6 +88,24 @@ describe('PlaygroundPage(規則の試し台)', () => {
     expect(calls).toHaveLength(0)
   })
 
+  it('一度試したあとに入力を間違えたら、前の結果を消す(新しい数字の結果に見えないように)', async () => {
+    const { calls } = mockFetch({ 'POST /ai/negotiation-preview': () => jsonResponse(200, AGREED) })
+    renderPage(<PlaygroundPage stepMs={1} />, '/playground', signedOut)
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: '試す' }))
+    expect(await screen.findByRole('log')).toBeInTheDocument()
+
+    const min = screen.getByLabelText(/売り手の最低価格/)
+    await user.clear(min)
+    await user.type(min, '999999')
+    await user.click(screen.getByRole('button', { name: '試す' }))
+
+    expect(screen.getByText('最低価格は出品価格以下にしてください')).toBeInTheDocument()
+    expect(screen.queryByRole('log')).not.toBeInTheDocument()
+    expect(calls).toHaveLength(1)
+  })
+
   it('サーバーがエラーを返したら、その文を出す', async () => {
     mockFetch({
       'POST /ai/negotiation-preview': () =>
