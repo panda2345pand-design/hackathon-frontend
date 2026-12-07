@@ -17,7 +17,7 @@ import { useDisclosure } from '@mantine/hooks'
 import { IconArrowLeft, IconHeart, IconHeartFilled, IconMessageDollar, IconPhotoAi, IconSparkles } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ApiError, getItem, getPriceEstimate, getSimilarItems, likeItem, listMyOffers, unlikeItem } from '../api'
+import { ApiError, getItem, getPriceEstimate, getSimilarItems, likeItem, listMyOffers, listMyOrders, unlikeItem } from '../api'
 import { useAuth } from '../auth/context'
 import { AutoNegotiateModal } from '../components/AutoNegotiateModal'
 import { EmptyState, ErrorState } from '../components/EmptyState'
@@ -121,23 +121,29 @@ function ItemDetailView({ id }: { id: string }) {
   const data = item.data
   // AI 同士の交渉ができる商品を、ログイン中の買い手が見ているか。
   // auto_negotiation はあとから足した項目なので、無い(古い応答)ときは false として扱う
-  const canAutoNegotiate =
-    data !== null &&
-    data.auto_negotiation === true &&
-    data.status === 'on_sale' &&
-    user !== null &&
-    user.id !== data.seller.id
+  // ログイン中の、出品者ではない人が見ているか
+  const isBuyer = data !== null && user !== null && user.id !== data.seller.id
+  const canBuy = isBuyer && data.status === 'on_sale'
 
-  // すでに合意した金額があるか(AI 交渉が合意すると、サーバーが「承諾済みの交渉」を作る)。
-  // ページを開き直しても「合意済み」と出せるように、サーバーから読む。読めなくても、ほかの表示は止めない
+  // すでに合意した金額があるか(人どうしの価格交渉が承諾されたとき、AI 交渉が合意したとき、サーバーが「承諾済みの交渉」を持つ)。
+  // ページを開き直しても、購入の確認を開く前から「成立した金額で買える」と出せるように、サーバーから読む。読めなくても、ほかの表示は止めない
   const myOffers = useApi(
-    () => (canAutoNegotiate ? listMyOffers() : Promise.resolve(null)),
-    `${id}:${user?.id ?? ''}:${canAutoNegotiate}`,
+    () => (canBuy ? listMyOffers() : Promise.resolve(null)),
+    `${id}:${user?.id ?? ''}:${canBuy}`,
   )
   const agreedOffer =
-    canAutoNegotiate && myOffers.data
+    canBuy && myOffers.data
       ? myOffers.data.offers.find((offer) => offer.item_id === id && offer.status === 'accepted')
       : undefined
+
+  // 売り切れの商品を、買った本人が見ているか(自分の注文にこの商品があるか)。
+  // 商品の応答には買った人が無いので、自分の注文を読む。読めなければ、ふつうの「売り切れ」を出す
+  const soldToViewer = isBuyer && data.status === 'sold'
+  const myOrders = useApi(
+    () => (soldToViewer ? listMyOrders() : Promise.resolve(null)),
+    `${id}:${user?.id ?? ''}:${soldToViewer}`,
+  )
+  const myOrder = myOrders.data?.orders.find((order) => order.item_id === id)
 
   // この商品のお知らせ(売れた・交渉が承諾された など)が届いたら、再読み込みなしで表示を新しくする。
   // 切れていた接続がつながり直したときも読み直す(切れているあいだに売れた、などを取りこぼさない)。
@@ -146,6 +152,7 @@ function ItemDetailView({ id }: { id: string }) {
     if (!concernsItem(event, id)) return
     item.reload()
     myOffers.reload()
+    myOrders.reload()
   })
 
   if (!data) {
@@ -289,9 +296,15 @@ function ItemDetailView({ id }: { id: string }) {
             />
 
             {sold ? (
-              <Alert color="gray" variant="light" title="この商品は売り切れました">
-                似ている商品を下に表示しています。
-              </Alert>
+              myOrder ? (
+                <Alert variant="light" title="この商品を購入しました">
+                  {formatPrice(myOrder.price)} で購入しました。マイページの「購入した商品」で確認できます。
+                </Alert>
+              ) : myOrders.loading ? null : (
+                <Alert color="gray" variant="light" title="この商品は売り切れました">
+                  似ている商品を下に表示しています。
+                </Alert>
+              )
             ) : isSeller ? (
               <Alert variant="light" title="あなたが出品した商品です">
                 届いた価格交渉は、このページの下で承諾・見送りができます。
@@ -314,7 +327,7 @@ function ItemDetailView({ id }: { id: string }) {
                       AI に交渉を任せる
                     </Button>
                     <Text size="xs" c="dimmed" mt={8}>
-                      あなたの AI と出品者の AI が、最大 4 往復で金額を決めます。上限そのものは出品者に表示されません。
+                      あなたの AI と出品者の AI が、最大 4 往復で金額を決めます。合意したときは、あなたの上限は出品者に表示されません(上限が出品価格の7割以下のときを除く)。
                     </Text>
                   </div>
                 )}

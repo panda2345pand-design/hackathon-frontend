@@ -39,7 +39,7 @@ describe('PlaygroundPage(規則の試し台)', () => {
     renderPage(<App />, '/playground', signedOut)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'AI 交渉の試し台' })).toBeInTheDocument()
-    expect(screen.getByText(/最低価格と上限は相手の AI には表示されません/)).toBeInTheDocument()
+    expect(screen.getByText(/売り手の最低価格は、買い手に表示されません/)).toBeInTheDocument()
 
     const user = userEvent.setup()
     const max = screen.getByLabelText(/買い手の上限/)
@@ -86,6 +86,24 @@ describe('PlaygroundPage(規則の試し台)', () => {
     expect(screen.getByText('最低価格は出品価格以下にしてください')).toBeInTheDocument()
     expect(screen.getByText('買い手の上限を 1 円以上の整数で入力してください')).toBeInTheDocument()
     expect(calls).toHaveLength(0)
+  })
+
+  it('一度試したあとに入力を間違えたら、前の結果を消す(新しい数字の結果に見えないように)', async () => {
+    const { calls } = mockFetch({ 'POST /ai/negotiation-preview': () => jsonResponse(200, AGREED) })
+    renderPage(<PlaygroundPage stepMs={1} />, '/playground', signedOut)
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: '試す' }))
+    expect(await screen.findByRole('log')).toBeInTheDocument()
+
+    const min = screen.getByLabelText(/売り手の最低価格/)
+    await user.clear(min)
+    await user.type(min, '999999')
+    await user.click(screen.getByRole('button', { name: '試す' }))
+
+    expect(screen.getByText('最低価格は出品価格以下にしてください')).toBeInTheDocument()
+    expect(screen.queryByRole('log')).not.toBeInTheDocument()
+    expect(calls).toHaveLength(1)
   })
 
   it('サーバーがエラーを返したら、その文を出す', async () => {

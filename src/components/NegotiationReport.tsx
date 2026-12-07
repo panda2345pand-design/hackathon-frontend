@@ -86,7 +86,7 @@ function ConditionResult({ condition, share }: { condition: NegotiationReportCon
         />
         <BeforeAfter
           title="買い手の上限が出品者に分かる合意"
-          hint="合意したとき、出品者が交渉の記録から買い手の上限を読み取れる割合です。直す前は、4 往復目の買い手の提示が上限そのものでした。いまは、合意したときは上限を記録に出しません(不成立のときは、買い手の最後の提示が上限になります)。"
+          hint="合意したとき、出品者が交渉の記録から買い手の上限を読み取れる割合です。直す前は、4 往復目の買い手の提示が上限そのものでした。いまは、合意したときは上限を記録に出しません。残るのは、上限が出品価格の7割以下の買い手(1 往復目から上限を出します)。不成立のときは、買い手の最後の提示が上限になります。"
           before={before.buyer_max_known_rate}
           after={after.buyer_max_known_rate}
         />

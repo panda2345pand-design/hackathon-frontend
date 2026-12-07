@@ -36,6 +36,9 @@ describe('PurchaseModal', () => {
 
     expect(await screen.findByText('¥2,500')).toBeInTheDocument()
     expect(screen.getByText('価格交渉が成立した金額です(出品価格 ¥3,000)')).toBeInTheDocument()
+    // 金額を出しているので、「購入後に表示されます」のような食い違う文は出さない
+    expect(screen.getByText('「購入を確定する」を押すと、この金額で購入が決まります。')).toBeInTheDocument()
+    expect(screen.queryByText(/購入後に表示されます/)).not.toBeInTheDocument()
   })
 
   it('承諾された交渉が無ければ出品価格を出す(返事待ち・見送り・別の商品の交渉は使わない)', async () => {

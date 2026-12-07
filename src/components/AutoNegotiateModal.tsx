@@ -189,10 +189,17 @@ export function AutoNegotiateModal({
           <form onSubmit={start} noValidate>
             <Stack gap="md">
               <Sides />
-              <Text size="sm" lh={1.7}>
-                あなたの AI と出品者の AI が、最大 4 往復で金額を話し合います。
-                あなたの上限と出品者の最低価格は、相手には表示されません。AI が提示した金額は、お互いに見えます。
-              </Text>
+              <Stack gap={4}>
+                <Text size="sm" lh={1.7}>
+                  あなたの AI と出品者の AI が、最大 4 往復で金額を話し合います。AI が提示した金額は、お互いに見えます。
+                </Text>
+                {/* 上限が出品者に見えるときがある(不成立なら最後の提示が上限。上限が出品価格の 7 割以下なら 1 往復目から上限を出す)。
+                    「相手には表示されません」とだけ書くと事実と違うので、そのときを書いておく */}
+                <Text size="xs" c="dimmed" lh={1.6}>
+                  出品者の最低価格は、あなたには表示されません。あなたの上限も、合意したときは出品者に表示されません
+                  (不成立のときや、上限が出品価格の7割以下のときは、最後の提示として表示されます)。
+                </Text>
+              </Stack>
 
               <div>
                 <NumberInput
@@ -268,7 +275,11 @@ export function AutoNegotiateModal({
           <Stack gap="md">
             {typeof result.max_price === 'number' && (
               <Text size="xs" c="dimmed" className="price">
-                あなたの上限:{formatPrice(result.max_price)}(出品者には表示されません)
+                あなたの上限:{formatPrice(result.max_price)}
+                {/* 提示のどれかが上限と同じなら、その金額は出品者の記録にも出ている */}
+                {result.rounds.some((r) => r.buyer_offer === result.max_price)
+                  ? '(この金額は、あなたの提示として出品者にも表示されています)'
+                  : '(出品者には表示されません)'}
               </Text>
             )}
 
