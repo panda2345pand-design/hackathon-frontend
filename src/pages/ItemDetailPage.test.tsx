@@ -221,9 +221,11 @@ describe('ItemDetailPage(出品者)', () => {
     expect(await within(section).findByText(/キャロル さん/)).toBeInTheDocument()
     expect(within(section).getByText('¥5,800')).toBeInTheDocument()
     expect(within(section).getByText('合意')).toBeInTheDocument()
-    // 出品者本人の得:自分が入れた最低価格 ¥5,000 と比べて、いくら高い金額で合意したか。合意した記録にだけ出す(不成立には出さない)
-    expect(within(section).getAllByText(/あなたが入れた最低価格/)).toHaveLength(1)
-    expect(within(section).getByText('あなたが入れた最低価格 ¥5,000 より ¥800 高い金額で合意しました')).toBeInTheDocument()
+    // 出品者本人の得:いま設定している最低価格 ¥5,000 と比べて、いくら高い金額で合意したか。合意した記録にだけ出す(不成立には出さない)。
+    // 「あなたが入れた最低価格より」とは書かない(交渉した時点の最低価格は記録に無い。交渉のあとで変えていれば、変えた後の金額との差になる)
+    expect(within(section).getAllByText(/いまの最低価格/)).toHaveLength(1)
+    expect(within(section).getByText('いまの最低価格 ¥5,000 と比べて ¥800 高い金額で合意しました')).toBeInTheDocument()
+    expect(within(section).queryByText(/あなたが入れた最低価格/)).not.toBeInTheDocument()
     // 買い手の上限・2 人の得の合計は出さない
     expect(within(section).queryByText(/上限より|得の合計/)).not.toBeInTheDocument()
     expect(within(section).getByText(/デイブ さん/)).toBeInTheDocument()
@@ -235,6 +237,25 @@ describe('ItemDetailPage(出品者)', () => {
     expect(within(section).getByRole('group', { name: '1 往復目・あなたの AI:¥5,700' })).toBeInTheDocument()
     // 出品者に AI 交渉のボタン(買い手用)は出さない
     expect(screen.queryByRole('button', { name: 'AI に交渉を任せる' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['合意額(¥5,800)より高く変えたあと:差額は出さない', 6000, null],
+    ['合意額と同じ金額に変えたあと', 5800, 'いまの最低価格 ¥5,800 と同じ金額で合意しました'],
+    ['下げたあと:いまの最低価格との差だと分かるように書く', 4500, 'いまの最低価格 ¥4,500 と比べて ¥1,300 高い金額で合意しました'],
+  ])('過去の記録の得は、いまの最低価格と比べた差だと書く(%s)', async (_name, minPrice, text) => {
+    // 交渉した時点の最低価格は記録に無い。交渉のあとで最低価格を変えると、変えた後の金額との差になる
+    mockDetail(
+      { ...MINE, min_price: minPrice },
+      { 'GET /items/i1/negotiations': () => jsonResponse(200, { negotiations: [{ ...NEGOTIATION, max_price: null, buyer: { id: 'carol', name: 'キャロル' } }] }) },
+    )
+    renderDetail()
+
+    const section = await screen.findByRole('region', { name: 'AI が代わりに交渉した記録' })
+    expect(await within(section).findByText(/キャロル さん/)).toBeInTheDocument()
+    if (text) expect(within(section).getByText(text)).toBeInTheDocument()
+    else expect(within(section).queryByText(/いまの最低価格 .* 合意しました/)).not.toBeInTheDocument()
+    expect(within(section).queryByText(/あなたが入れた最低価格/)).not.toBeInTheDocument()
   })
 
   it('開いたままの画面に、AI 交渉が合意した合図が届くと、再読み込みなしで記録と届いた交渉が出る', async () => {

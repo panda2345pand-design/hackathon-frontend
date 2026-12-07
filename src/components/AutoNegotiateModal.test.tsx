@@ -110,8 +110,9 @@ describe('AutoNegotiateModal', () => {
     const input = await screen.findByLabelText(/出せる上限/)
     expect(input).toHaveValue('¥5,800')
     expect(screen.getByText(/最大 4 往復/)).toBeInTheDocument()
-    // 上限が出品者に見えるときがあることを、はじめから書いておく
-    expect(screen.getByText(/不成立のときは、最後の提示として表示されます/)).toBeInTheDocument()
+    // 上限は、合意しても不成立でも、出品者には表示されない(不成立のときに最後の提示として出ていたのは、2026-12-08 に規則を直した)
+    expect(screen.getByText(/あなたの上限も、合意しても不成立でも、出品者には表示されません\(合意額が、上限と同じ金額になることはあります\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/最後の提示として表示されます/)).not.toBeInTheDocument()
     expect(screen.getByText('AI の適正価格の目安:¥5,600')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'この金額を上限にする' }))

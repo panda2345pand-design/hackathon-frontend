@@ -158,7 +158,7 @@ export function PlaygroundPage({ stepMs = 500 }: { stepMs?: number }) {
         <form onSubmit={submit} noValidate>
           <Stack gap="md">
             <Text size="sm" lh={1.7}>
-              本番では、売り手の最低価格は、買い手に表示されません。買い手の上限も、合意したときは出品者に表示されません(不成立のときは、最後の提示として表示されます)。ここでは、売り手と買い手それぞれの条件を決めて試せます。
+              本番では、売り手の最低価格は、買い手に表示されません。買い手の上限も、合意しても不成立でも、出品者に表示されません(合意額が、上限と同じ金額になることはあります)。ここでは、売り手と買い手それぞれの条件を決めて試せます。
             </Text>
             <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
               {yenInput('list_price', '商品ページに出る金額')}

@@ -65,7 +65,7 @@ const INFO: AiInfo = {
 }
 
 describe('NegotiationReport(AI 代理人の成績表)', () => {
-  it('限度が重なれば必ず合意・2 人とも得(数直線と円の例)・規則が決める・限界 の順に出す', async () => {
+  it('限度が重なれば必ず合意・2 人とも損をしない(数直線と円の例)・規則が決める・限界 の順に出す', async () => {
     mockFetch({ 'GET /ai/info': () => jsonResponse(200, INFO) })
     renderPage(<NegotiationReport />)
 
@@ -79,9 +79,11 @@ describe('NegotiationReport(AI 代理人の成績表)', () => {
     expect(within(always).getByText(/最低価格以上だった 5,464 組は、すべて合意しました\(10,000 組を交渉させた結果。売り手は出品価格の 8〜9 割まで下げてよく/)).toBeInTheDocument()
     expect(within(always).getByText(/米国 eBay の約 2,500 万件のうち、合意したのは約 45% でした〔1〕。.*そのまま比べられる数字ではありません/)).toBeInTheDocument()
 
-    // 2 人とも得:取引しなかった場合と比べる。数直線は棒 1 本を 2 つに分け、円の例(出品価格 ¥4,000 の商品の平均)を付ける
-    const both = screen.getByRole('group', { name: '2 人とも得をします' })
-    expect(within(both).getByText('取引しなかった場合と比べて、2 人とも得をします')).toBeInTheDocument()
+    // 2 人とも損をしない:取引しなかった場合と比べる。「2 人とも得をします」とは言わない(限度が同じ額なら、2 人の得は 0 円)。数直線は棒 1 本を 2 つに分け、円の例(出品価格 ¥4,000 の商品の平均)を付ける
+    const both = screen.getByRole('group', { name: '2 人とも損をしません' })
+    expect(within(both).getByText('取引しなかった場合と比べて、2 人とも損をしません')).toBeInTheDocument()
+    expect(within(both).getByText(/売り手は最低価格以上で売れ、買い手は上限以下で買えます。上限と最低価格のあいだの幅を、2\s*人で分け合います\(上限と最低価格が同じ額なら、分け合う幅は 0 円です\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/2 人とも得をします|より高く売れ、/)).not.toBeInTheDocument()
     expect(within(both).getByText(/外れた合意は 0 件/)).toBeInTheDocument()
     expect(within(both).getByText('例:出品価格 ¥4,000 の商品(合意した 965 組の平均)')).toBeInTheDocument()
     // 棒の幅は、例の円の比(104:133)
@@ -127,7 +129,7 @@ describe('NegotiationReport(AI 代理人の成績表)', () => {
     await userEvent.click(await screen.findByRole('radio', { name: 'ばらばら' }))
 
     expect(within(screen.getByRole('group', { name: '限度が重なれば、必ず合意します' })).getByText('3,992 組 / 3,992 組')).toBeInTheDocument()
-    const both = screen.getByRole('group', { name: '2 人とも得をします' })
+    const both = screen.getByRole('group', { name: '2 人とも損をしません' })
     expect(within(both).getByRole('progressbar', { name: '売り手の得 ¥261' })).toBeInTheDocument()
     expect(within(both).getByRole('progressbar', { name: '買い手の得 ¥206' })).toBeInTheDocument()
     expect(both).toHaveTextContent('売り手 55:買い手 45')
@@ -141,7 +143,7 @@ describe('NegotiationReport(AI 代理人の成績表)', () => {
     })
     renderPage(<NegotiationReport />)
 
-    const both = await screen.findByRole('group', { name: '2 人とも得をします' })
+    const both = await screen.findByRole('group', { name: '2 人とも損をしません' })
     expect(within(both).getByRole('progressbar', { name: '売り手の得' })).toHaveAttribute('aria-valuenow', '45')
     expect(within(both).queryByText(/例:出品価格/)).not.toBeInTheDocument()
   })

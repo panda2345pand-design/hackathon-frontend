@@ -179,7 +179,10 @@ export function SellerNegotiationPanel({ item, onItemChanged }: SellerNegotiatio
           const agreed = record.outcome === 'agreed'
           // 出品者本人の得 = 合意額 − 自分が入れた最低価格(取引しなかった場合と比べた得)。最低価格は出品者本人にだけサーバーが返す。
           // 買い手の上限や、2 人の得の合計(上限 − 最低価格)は出さない(サーバーも返さない)。
-          // 比べるのは、いま設定している最低価格(交渉のあとで最低価格を変えたら、変えた後の金額との差になる。合意額がそれを下回るときは出さない)
+          // 比べるのは、いま設定している最低価格。交渉した時点の最低価格は、記録に入っていない(サーバーの表に列が無い。足すと本番の DB の変更になる)。
+          // 交渉のあとで最低価格を変えると、変えた後の金額との差になるので、文に「いまの最低価格と比べて」と、何と比べているかを書く
+          // (はじめは「あなたが入れた最低価格より」と書いていて、交渉した時点の金額との差に読めた。レビューの指摘)。
+          // 合意額がいまの最低価格を下回るとき(交渉のあとで最低価格を上げた)は出さない。交渉した時点との差は、合意のお知らせの文に入っている
           const floor = item.min_price ?? null
           const aboveFloor = agreed && floor !== null && record.agreed_price !== null ? record.agreed_price - floor : null
           return (
@@ -196,8 +199,8 @@ export function SellerNegotiationPanel({ item, onItemChanged }: SellerNegotiatio
                   {aboveFloor !== null && aboveFloor >= 0 && (
                     <Text size="sm" fw={600} mt={4} className="price">
                       {aboveFloor > 0
-                        ? `あなたが入れた最低価格 ${formatPrice(floor)} より ${formatPrice(aboveFloor)} 高い金額で合意しました`
-                        : `あなたが入れた最低価格 ${formatPrice(floor)} ちょうどの金額で合意しました`}
+                        ? `いまの最低価格 ${formatPrice(floor)} と比べて ${formatPrice(aboveFloor)} 高い金額で合意しました`
+                        : `いまの最低価格 ${formatPrice(floor)} と同じ金額で合意しました`}
                     </Text>
                   )}
                 </div>
