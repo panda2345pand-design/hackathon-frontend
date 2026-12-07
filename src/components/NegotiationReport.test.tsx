@@ -59,12 +59,13 @@ const INFO: AiInfo = {
   },
 }
 
-describe('NegotiationReport(AI に任せると、買い手と売り手にどんな得があるか)', () => {
+describe('NegotiationReport(AI 代理人の成績表)', () => {
   it('買い手と売り手それぞれの得・分け方を出し、人の交渉のデータではないことを書く', async () => {
     mockFetch({ 'GET /ai/info': () => jsonResponse(200, INFO) })
     renderPage(<NegotiationReport />)
 
-    expect(screen.getByRole('heading', { name: 'AI に任せると、買い手と売り手にどんな得があるか' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'AI 代理人の成績表' })).toBeInTheDocument()
+    expect(screen.getByText('AI に任せると、買い手と売り手にどんな得があるか')).toBeInTheDocument()
     expect(screen.getByText(/人が実際に交渉したデータではありません。計算式のシミュレーション/)).toBeInTheDocument()
 
     const buyer = await screen.findByRole('group', { name: '買い手の得' })
