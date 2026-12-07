@@ -67,9 +67,11 @@ function PurchaseBody({ item, onClose, onPurchased }: Omit<PurchaseModalProps, '
             価格交渉が成立した金額です(出品価格 {formatPrice(item.price)})
           </Text>
         )}
-        <Text size="xs" c="dimmed" mt={6}>
-          金額は購入時に確定し、購入後に表示されます。
-        </Text>
+        {!myOffers.loading && !unknown && (
+          <Text size="xs" c="dimmed" mt={6}>
+            「購入を確定する」を押すと、この金額で購入が決まります。
+          </Text>
+        )}
       </Paper>
 
       {unknown && (
