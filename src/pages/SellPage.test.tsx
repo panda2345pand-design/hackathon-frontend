@@ -200,7 +200,7 @@ describe('SellPage(AI 交渉の最低価格)', () => {
     expect(calls.some((c) => c.key === 'POST /items')).toBe(false)
   })
 
-  it('AI の目安が出ていれば、下限をワンクリックで最低価格に入れられる(価格より高くはしない)', async () => {
+  it('価格を入力すると、AI の目安から最低価格の候補を 3 つ出し、押すと最低価格に入る(見込みの % は出さない)', async () => {
     const user = userEvent.setup()
     mockFetch({
       'GET /categories': () => jsonResponse(200, CATEGORIES),
@@ -210,12 +210,41 @@ describe('SellPage(AI 交渉の最低価格)', () => {
 
     await fillRequired(user)
     await user.click(screen.getByRole('button', { name: 'AI に価格を聞く' }))
-    await user.click(await screen.findByRole('button', { name: 'AI の目安の下限 ¥3,500 を入れる' }))
-    expect(screen.getByLabelText(/AI 交渉の最低価格/)).toHaveValue('¥3,500')
+    // 価格がまだ無いうちは候補を出さず、入力をうながす
+    expect(await screen.findByText('価格を入力すると、AI の目安から最低価格の候補を出します。')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '最低価格の候補' })).not.toBeInTheDocument()
 
-    // 価格を目安の下限より安くしたら、案も価格までに抑える
+    await user.type(screen.getByLabelText(/^価格/), '5000')
+    const group = screen.getByRole('group', { name: '最低価格の候補' })
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      '早く売る ¥3,500',
+      'ふつう ¥3,800',
+      '粘る ¥4,200',
+    ])
+    expect(within(group).queryByText(/%|人中/)).not.toBeInTheDocument()
+    expect(within(group).getByText(/米国のフリマのデータで学んだモデルの予測です/)).toBeInTheDocument()
+
+    await user.click(within(group).getByRole('button', { name: 'ふつう ¥3,800' }))
+    expect(screen.getByLabelText(/AI 交渉の最低価格/)).toHaveValue('¥3,800')
+    expect(within(group).getByRole('button', { name: 'ふつう ¥3,800' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('候補が価格を超えるときは価格に合わせ、そう書く(価格より高い最低価格は入れない)', async () => {
+    const user = userEvent.setup()
+    mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /ai/price': () => jsonResponse(200, ESTIMATE),
+    })
+    renderSell()
+
+    await fillRequired(user)
     await user.type(screen.getByLabelText(/^価格/), '3000')
-    await user.click(screen.getByRole('button', { name: 'AI の目安の下限 ¥3,000 を入れる' }))
+    await user.click(screen.getByRole('button', { name: 'AI に価格を聞く' }))
+
+    const group = await screen.findByRole('group', { name: '最低価格の候補' })
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['早く売る・ふつう・粘る ¥3,000'])
+    expect(within(group).getByText('出品価格を超えるため、出品価格に合わせました(AI は値下げしません)')).toBeInTheDocument()
+    await user.click(within(group).getByRole('button'))
     expect(screen.getByLabelText(/AI 交渉の最低価格/)).toHaveValue('¥3,000')
   })
 
@@ -380,6 +409,37 @@ describe('SellPage(写真)', () => {
     expect(screen.getByLabelText(/カテゴリ/)).toHaveValue('')
     expect(screen.getByLabelText(/ブランド/)).toHaveValue('')
     expect(screen.getByLabelText(/商品の説明/)).toHaveValue('')
+  })
+
+  it('写真から入力したら、そのまま価格の目安 → 最低価格の候補まで進める', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /images': () => jsonResponse(201, UPLOADED),
+      'POST /ai/describe-image': () => jsonResponse(200, FROM_PHOTO),
+      'POST /ai/price': () => jsonResponse(200, ESTIMATE),
+    })
+    renderSell()
+
+    await choosePhoto(user)
+    await user.click(screen.getByRole('button', { name: '写真から入力する' }))
+    const status = await screen.findByRole('status')
+    await user.click(within(status).getByRole('button', { name: '続けて価格の目安を見る' }))
+
+    // 写真から入った内容で価格を聞いている
+    await user.click(await screen.findByRole('button', { name: 'この価格を使う' }))
+    expect(calls.find((c) => c.key === 'POST /ai/price')?.body).toMatchObject({
+      title: 'ナイキ ランニングシューズ',
+      category: '家電',
+      condition: '目立った傷なし',
+    })
+    expect(screen.getByLabelText(/^価格/)).toHaveValue('¥4,200')
+    const group = screen.getByRole('group', { name: '最低価格の候補' })
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      '早く売る ¥3,500',
+      'ふつう ¥3,800',
+      '粘る ¥4,200',
+    ])
   })
 
   it('値が null の項目や、選択肢に無いカテゴリは入れない', async () => {
