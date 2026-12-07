@@ -172,6 +172,10 @@ export function AutoNegotiateModal({
   const listPrice = result?.list_price ?? item.price
   const agreed = result?.outcome === 'agreed' ? result.agreed_price : null
   const saved = agreed !== null ? listPrice - agreed : 0
+  // 買い手本人の得 = 入れた上限 − 合意額(取引しなかった場合と比べた得)。上限は買い手本人への応答にだけ入る。
+  // 2 人の得の合計(上限 − 最低価格)や分け方の割合は、ここには出さない(サーバーも返さない。上限を知っている買い手が、最低価格を引き算で出せる)
+  const myMax = typeof result?.max_price === 'number' ? result.max_price : null
+  const belowMax = agreed !== null && myMax !== null ? myMax - agreed : null
 
   return (
     <Modal opened={opened} onClose={close} title="AI に交渉を任せる" centered size="md">
@@ -304,7 +308,14 @@ export function AutoNegotiateModal({
                     {formatPrice(agreed)}
                   </Text>
                 </Group>
-                <Text size="sm" mt={6} className="price">
+                {belowMax !== null && belowMax >= 0 && (
+                  <Text size="sm" mt={6} fw={600} className="price">
+                    {belowMax > 0
+                      ? `あなたが入れた上限 ${formatPrice(myMax)} より ${formatPrice(belowMax)} 安く買えます`
+                      : `あなたが入れた上限 ${formatPrice(myMax)} ちょうどの金額です`}
+                  </Text>
+                )}
+                <Text size="sm" mt={belowMax !== null && belowMax >= 0 ? 2 : 6} className="price">
                   {saved > 0
                     ? `出品価格 ${formatPrice(listPrice)} より ${formatPrice(saved)} 安い(${Math.round((saved / listPrice) * 100)}% 引き)`
                     : `出品価格 ${formatPrice(listPrice)} と同じ金額です`}

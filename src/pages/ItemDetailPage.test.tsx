@@ -221,6 +221,11 @@ describe('ItemDetailPage(出品者)', () => {
     expect(await within(section).findByText(/キャロル さん/)).toBeInTheDocument()
     expect(within(section).getByText('¥5,800')).toBeInTheDocument()
     expect(within(section).getByText('合意')).toBeInTheDocument()
+    // 出品者本人の得:自分が入れた最低価格 ¥5,000 と比べて、いくら高い金額で合意したか。合意した記録にだけ出す(不成立には出さない)
+    expect(within(section).getAllByText(/あなたが入れた最低価格/)).toHaveLength(1)
+    expect(within(section).getByText('あなたが入れた最低価格 ¥5,000 より ¥800 高い金額で合意しました')).toBeInTheDocument()
+    // 買い手の上限・2 人の得の合計は出さない
+    expect(within(section).queryByText(/上限より|得の合計/)).not.toBeInTheDocument()
     expect(within(section).getByText(/デイブ さん/)).toBeInTheDocument()
     expect(within(section).getByText('不成立')).toBeInTheDocument()
 

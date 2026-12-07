@@ -143,8 +143,12 @@ describe('AutoNegotiateModal', () => {
     expect(within(log).getByRole('group', { name: '3 往復目・出品者の AI:¥5,700' })).toBeInTheDocument()
     expect(screen.getByText('合意')).toBeInTheDocument()
     expect(screen.getByText('¥5,800')).toBeInTheDocument()
+    // 買い手本人の得:入れた上限と比べて、いくら安く買えるか(主役)。出品価格と比べた値引きは、その下に参考として出す
+    expect(screen.getByText('あなたが入れた上限 ¥6,000 より ¥200 安く買えます')).toBeInTheDocument()
     expect(screen.getByText('出品価格 ¥6,500 より ¥700 安い(11% 引き)')).toBeInTheDocument()
     expect(screen.getByText('あなたの上限:¥6,000(出品者には表示されません)')).toBeInTheDocument()
+    // 売り手の最低価格・2 人の得の合計・分け方の割合は、取引ごとの画面に出さない
+    expect(screen.queryByText(/最低価格より|得の合計|分け方/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'すべて表示' })).not.toBeInTheDocument()
 
     expect(calls.find((c) => c.key === 'POST /items/i1/auto-negotiate')?.body).toEqual({ max_price: 6000 })
