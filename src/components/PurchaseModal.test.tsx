@@ -102,11 +102,32 @@ describe('PurchaseModal', () => {
     expect(screen.getByRole('button', { name: '購入を確定する' })).toBeEnabled()
   })
 
-  it('価格交渉の状況を読めなかったときは、出品価格を出してその旨を伝える', async () => {
-    mockFetch({ 'GET /me/offers': () => jsonResponse(500, {}) })
+  it('価格交渉の状況を読めなかったときは、金額を出さず購入を押せなくし、再読み込みで戻る', async () => {
+    const user = userEvent.setup()
+    let tries = 0
+    const { calls } = mockFetch({
+      'GET /me/offers': () => {
+        tries += 1
+        return tries === 1
+          ? jsonResponse(500, {})
+          : jsonResponse(200, { offers: [offer({ amount: 2500 })] })
+      },
+    })
     renderModal()
 
-    expect(await screen.findByText('¥3,000')).toBeInTheDocument()
-    expect(screen.getByText(/価格交渉の状況を確認できなかったため/)).toBeInTheDocument()
+    // サーバーは承諾済みの金額で請求しうるので、出品価格を出したまま買わせない
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '交渉の状況を確認できませんでした。再読み込みしてください。',
+    )
+    expect(screen.queryByText('¥3,000')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '購入を確定する' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: '再読み込み' }))
+
+    expect(await screen.findByText('¥2,500')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '購入を確定する' })).toBeEnabled()
+    expect(calls.filter((c) => c.key === 'GET /me/offers')).toHaveLength(2)
+    expect(calls.some((c) => c.key === 'POST /items/i1/purchase')).toBe(false)
   })
 })

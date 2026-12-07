@@ -16,6 +16,7 @@ interface PurchaseModalProps {
 /**
  * 購入の確認。金額はサーバーが決める(承諾された価格交渉があればその金額、なければ出品価格)。
  * ここでは、サーバーから読んだ「自分の承諾済みの交渉」を見せるだけで、金額の確定はしない。
+ * 交渉の状況を読めなかったときは、画面の金額とサーバーが請求する金額がずれうるので、金額を出さず購入も押せなくする。
  */
 function PurchaseBody({ item, onClose, onPurchased }: Omit<PurchaseModalProps, 'opened'>) {
   const myOffers = useApi(listMyOffers, item.id)
@@ -26,6 +27,7 @@ function PurchaseBody({ item, onClose, onPurchased }: Omit<PurchaseModalProps, '
     (offer) => offer.item_id === item.id && offer.status === 'accepted',
   )
   const price = accepted ? accepted.amount : item.price
+  const unknown = myOffers.error !== null
 
   const buy = async () => {
     setBuying(true)
@@ -51,6 +53,10 @@ function PurchaseBody({ item, onClose, onPurchased }: Omit<PurchaseModalProps, '
         </Text>
         {myOffers.loading ? (
           <Skeleton height={32} width={140} mt={4} />
+        ) : unknown ? (
+          <Text c="dimmed" fz={30} lh={1.2}>
+            ―
+          </Text>
         ) : (
           <Text className="price" fw={500} fz={30} lh={1.2}>
             {formatPrice(price)}
@@ -66,10 +72,15 @@ function PurchaseBody({ item, onClose, onPurchased }: Omit<PurchaseModalProps, '
         </Text>
       </Paper>
 
-      {myOffers.error !== null && (
-        <Text size="xs" c="dimmed">
-          価格交渉の状況を確認できなかったため、出品価格を表示しています。
-        </Text>
+      {unknown && (
+        <Alert color="red" variant="light" role="alert">
+          <Group justify="space-between" gap="xs">
+            <Text size="sm">交渉の状況を確認できませんでした。再読み込みしてください。</Text>
+            <Button size="xs" variant="default" onClick={myOffers.reload}>
+              再読み込み
+            </Button>
+          </Group>
+        </Alert>
       )}
 
       {error && (
@@ -82,7 +93,7 @@ function PurchaseBody({ item, onClose, onPurchased }: Omit<PurchaseModalProps, '
         <Button variant="default" onClick={onClose} disabled={buying}>
           やめる
         </Button>
-        <Button onClick={buy} loading={buying} disabled={myOffers.loading}>
+        <Button onClick={buy} loading={buying} disabled={myOffers.loading || unknown}>
           購入を確定する
         </Button>
       </Group>
