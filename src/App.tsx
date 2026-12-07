@@ -12,6 +12,7 @@ const ItemDetailPage = lazy(() => import('./pages/ItemDetailPage').then((m) => (
 const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })))
 const MyPage = lazy(() => import('./pages/MyPage').then((m) => ({ default: m.MyPage })))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
+const PlaygroundPage = lazy(() => import('./pages/PlaygroundPage').then((m) => ({ default: m.PlaygroundPage })))
 const SellPage = lazy(() => import('./pages/SellPage').then((m) => ({ default: m.SellPage })))
 
 /** ページの JS を読み込んでいるあいだの表示。ヘッダー(AppLayout)は出したまま、中身だけ待つ */
@@ -35,6 +36,8 @@ function App() {
         <Route path="sell" element={<RequireAuth>{page(<SellPage />)}</RequireAuth>} />
         <Route path="me" element={<RequireAuth>{page(<MyPage />)}</RequireAuth>} />
         <Route path="about-ai" element={page(<AboutAiPage />)} />
+        {/* 規則の試し台。ログインなしで開ける(RequireAuth で包まない) */}
+        <Route path="playground" element={page(<PlaygroundPage />)} />
         <Route path="*" element={page(<NotFoundPage />)} />
       </Route>
     </Routes>

@@ -1,0 +1,103 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import App from '../App'
+import { jsonResponse, mockFetch, renderPage } from '../test/helpers'
+import type { NegotiationPreview } from '../types'
+import { PlaygroundPage } from './PlaygroundPage'
+
+const AGREED: NegotiationPreview = {
+  outcome: 'agreed',
+  agreed_price: 4300,
+  list_price: 5000,
+  rounds: [
+    { round: 1, buyer_offer: 3500, buyer_message: 'はじめまして。', seller_ask: 4800, seller_message: 'ご提案ありがとうございます。' },
+    { round: 2, buyer_offer: 4400, buyer_message: 'では、¥4,400では。', seller_ask: 4200, seller_message: 'ありがとうございます。' },
+  ],
+  source: 'fallback',
+  rule: '合意するかどうかは、買い手の上限が売り手の最低価格以上かどうかだけで決まります。',
+}
+
+const NO_DEAL: NegotiationPreview = {
+  ...AGREED,
+  outcome: 'no_deal',
+  agreed_price: null,
+  rounds: [1, 2, 3, 4].map((round) => ({
+    round,
+    buyer_offer: 3000 + round * 100,
+    buyer_message: `買い手 ${round}`,
+    seller_ask: 4900 - round * 100,
+    seller_message: `売り手 ${round}`,
+  })),
+}
+
+const signedOut = { status: 'signedOut' as const, user: null }
+
+describe('PlaygroundPage(規則の試し台)', () => {
+  it('ログインしていなくても開け、入力した 3 つの数字で試すと往復と合意額が出る', async () => {
+    const { calls } = mockFetch({ 'POST /ai/negotiation-preview': () => jsonResponse(200, AGREED) })
+    renderPage(<App />, '/playground', signedOut)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'AI 交渉の試し台' })).toBeInTheDocument()
+    expect(screen.getByText(/最低価格と上限は相手の AI には表示されません/)).toBeInTheDocument()
+
+    const user = userEvent.setup()
+    const max = screen.getByLabelText(/買い手の上限/)
+    await user.clear(max)
+    await user.type(max, '4600')
+    await user.click(screen.getByRole('button', { name: '試す' }))
+
+    const results = await screen.findByRole('region', { name: '交渉の結果' })
+    expect(calls.find((c) => c.key === 'POST /ai/negotiation-preview')?.body).toEqual({
+      list_price: 5000,
+      min_price: 4000,
+      max_price: 4600,
+    })
+    // 呼び名は「買い手の AI / 売り手の AI」(どちらの席でもないので「あなたの AI」にしない)
+    expect(await within(results).findByText('売り手の AI', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(await within(results).findByText('¥4,300', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(within(results).getByText('合意')).toBeInTheDocument()
+    expect(within(results).getByText(/最低価格 ¥4,000 以上・上限 ¥4,600 以下の金額です/)).toBeInTheDocument()
+  })
+
+  it('見本の「不成立になる例」を押すと、その数字で送り、不成立と出る', async () => {
+    const { calls } = mockFetch({ 'POST /ai/negotiation-preview': () => jsonResponse(200, NO_DEAL) })
+    renderPage(<PlaygroundPage stepMs={1} />, '/playground', signedOut)
+
+    await userEvent.setup().click(screen.getByRole('button', { name: '不成立になる例' }))
+
+    expect(await screen.findByText('不成立', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByText(/上限が最低価格より低いため/)).toBeInTheDocument()
+    expect(calls[0].body).toEqual({ list_price: 5000, min_price: 4000, max_price: 3500 })
+  })
+
+  it('最低価格が出品価格より高いと、送らずに欄の下で知らせる', async () => {
+    const { calls } = mockFetch({})
+    renderPage(<PlaygroundPage stepMs={1} />, '/playground', signedOut)
+    const user = userEvent.setup()
+
+    const min = screen.getByLabelText(/売り手の最低価格/)
+    await user.clear(min)
+    await user.type(min, '6000')
+    const max = screen.getByLabelText(/買い手の上限/)
+    await user.clear(max)
+    await user.click(screen.getByRole('button', { name: '試す' }))
+
+    expect(screen.getByText('最低価格は出品価格以下にしてください')).toBeInTheDocument()
+    expect(screen.getByText('買い手の上限を 1 円以上の整数で入力してください')).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
+  })
+
+  it('サーバーがエラーを返したら、その文を出す', async () => {
+    mockFetch({
+      'POST /ai/negotiation-preview': () =>
+        jsonResponse(422, { detail: { code: 'invalid_min_price', message: '最低価格は出品価格以下にしてください' } }),
+    })
+    renderPage(<PlaygroundPage stepMs={1} />, '/playground', signedOut)
+
+    await userEvent.setup().click(screen.getByRole('button', { name: '試す' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText('最低価格は出品価格以下にしてください')).toBeInTheDocument()
+  })
+})
