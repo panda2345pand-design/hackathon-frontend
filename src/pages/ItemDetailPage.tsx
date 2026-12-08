@@ -328,7 +328,7 @@ function ItemDetailView({ id }: { id: string }) {
                       AI に交渉を任せる
                     </Button>
                     <Text size="xs" c="dimmed" mt={8}>
-                      あなたの AI と出品者の AI が、最大 4 往復で金額を決めます。合意したときは、あなたの上限は出品者に表示されません。
+                      あなたの AI と出品者の AI が、最大 4 往復で金額を決めます。あなたの上限は、合意しても不成立でも、出品者には表示されません。
                     </Text>
                   </div>
                 )}

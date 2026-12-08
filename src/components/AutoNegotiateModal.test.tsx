@@ -208,7 +208,7 @@ describe('AutoNegotiateModal', () => {
     expect(screen.getByText(NO_DEAL.rule)).toBeInTheDocument()
     expect(screen.getByText('AI 未接続(定型文)')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'この金額で購入する' })).not.toBeInTheDocument()
-    // 不成立のときは、最後の提示が上限そのもの。「表示されません」とは書かない
+    // 提示のどれかが上限と同じ金額の記録(2026-12-08 より前の規則の不成立)では、「表示されません」とは書かない
     expect(screen.getByText('あなたの上限:¥3,000(この金額は、あなたの提示として出品者にも表示されています)')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '上限を変えてもう一度' }))
