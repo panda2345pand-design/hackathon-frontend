@@ -52,7 +52,7 @@ UTTC 10期 ハッカソン(AIコース)の課題「次世代フリマアプリ�
 - **構成**:ブラウザ → Vercel(Vite + React 19 + TypeScript + React Router + Mantine)→ HTTPS と WebSocket → Cloud Run(FastAPI)→ Cloud SQL(MySQL)。Gemini(Vertex AI)と機械学習モデルは、バックエンドが呼ぶ
 - **画面にビジネスロジックを置かない**:ID・購入金額・交渉の成立は、すべてバックエンドが決める。画面は API の値を出すだけ([方針](#方針))
 - **WebSocket**:お知らせをその場で出す。届くのは「できた」という合図だけで、中身は API で読み直す。切れたらつなぎ直し、そのあいだは 30 秒ごとに読む(`src/lib/realtime.ts`)
-- **テスト**:Vitest + React Testing Library で 168 件(25 ファイル)。バックエンドは pytest 192 件。GitHub Actions が main への push とプルリクエストごとに、lint → 型チェック → テスト → ビルドを実行する(上のバッジ)
+- **テスト**:Vitest + React Testing Library で 183 件(27 ファイル)。バックエンドは pytest 194 件。GitHub Actions が main への push とプルリクエストごとに、lint → 型チェック → テスト → ビルドを実行する(上のバッジ)
 - **設計の正本**:API の仕様はバックエンドの [docs/api.md](https://github.com/panda2345pand-design/hackathon-backend/blob/main/docs/api.md)、交渉の規則を測った数字は [docs/negotiation_report.md](https://github.com/panda2345pand-design/hackathon-backend/blob/main/docs/negotiation_report.md)。設計の判断・機械学習の数字・限界は、[バックエンドの README](https://github.com/panda2345pand-design/hackathon-backend#readme) にまとめてある
 
 ## 60 秒で試す
@@ -68,6 +68,8 @@ UTTC 10期 ハッカソン(AIコース)の課題「次世代フリマアプリ�
 
 3. https://hackathon-frontend-smoky-xi.vercel.app を開き、「ログイン」→ **「買い手として試す」** を押す
 4. 「AI 交渉可」の印がある商品を開き、「AI に交渉を任せる」を押して上限を入れる → 2 つの AI のやりとりが 1 個ずつ出て、合意額(または不成立)と決め方が出る。合意したら「この金額で購入する」
+   - 合意のカードに、得を円で見せる棒が出る(合意額 ── あなたの上限 ── 出品価格。緑の区間が「あなたの得」= 上限 − 合意額。売り手の最低価格は出さない)
+   - 「Gemini に渡すもの・渡さないもの」を開くと、せりふを書く Gemini に渡している項目(商品名・各往復の提示額など)と、渡していない項目(売り手の最低価格・買い手の上限)が出る。出品者の交渉の記録と、試し台の結果にも出る
 5. 同じ商品ページの「AI の適正価格の目安」に、金額・幅・「この目安になった理由」が出る。「このAIの精度」を開くと誤差(MAE)と決定係数(R²)が出る
 6. 「価格交渉する」を押して希望額を入れる → 通りやすさの目安と、出品者に送る文面の下書きが出る(自分で文面を書いて提案する交渉)
 7. ログアウトして、ログイン画面で **「売り手として試す」** を押す
@@ -81,7 +83,7 @@ UTTC 10期 ハッカソン(AIコース)の課題「次世代フリマアプリ�
 AI が売り手と買い手のあいだに立つ。
 
 - 出品するとき:AI が説明文を書き、機械学習モデルが適正価格の目安を出し、出品できない物は止める
-- 買うとき:**AI 同士の価格交渉**。買い手は「出せる上限」、売り手は「最低価格」を自分の AI にだけ伝え、2 つの AI が最大 4 往復で金額を決める(合意と金額は数字の規則、せりふだけ Gemini)。自分で文面を書いて提案する交渉もできる
+- 買うとき:**AI 同士の価格交渉**。買い手は「出せる上限」、売り手は「最低価格」を自分の AI にだけ伝え、2 つの AI が最大 4 往復で金額を決める(合意と金額は数字の規則、せりふだけ Gemini)。結果には、買い手の得を円で見せる棒と、Gemini に渡すもの・渡さないものの一覧を出す(一覧の項目名は、バックエンドがプロンプトを作る所から返す。画面には決め打ちで書かない)。自分で文面を書いて提案する交渉もできる
 - 写真:出品するときに写真を選ぶと、ブラウザで小さくしてから送り、AI が写真から商品名などを入力する
 - お知らせ:交渉が届いた・売れた・AI が代わりに合意した、をヘッダーのベルに出す(AI ではない)。サーバーと WebSocket でつなぎ、できた時にすぐ出す。出品者が商品ページを開いたままでも、AI が合意した結果がその場で出る。つながらないあいだは 30 秒ごとに読みにいく
 - 商品ページ:適正価格の目安とその理由、AI がまとめた「似ている商品」を出す
@@ -175,6 +177,7 @@ src/
 │   └── NotFoundPage.tsx
 ├── components/         ItemCard, ItemImage(写真なしのときの面), PriceEstimatePanel,
 │                       AutoNegotiateModal(AI 同士の交渉), NegotiationTranscript(やりとりの吹き出し),
+│                       BuyerGainBar(買い手の得の棒), NegotiationAiInputs(Gemini に渡すもの・渡さないもの),
 │                       SellerNegotiationPanel(最低価格と交渉の記録), ImagePicker(写真), NotificationBell(お知らせ),
 │                       OnboardingCard(はじめての方へ), NegotiateModal, PurchaseModal, OffersPanel, AiSourceBadge, AppLayout など
 ├── lib/                format(金額・日付), labels(カテゴリ・状態の日本語名), errors(通知), useApi(読み込みフック),
@@ -206,7 +209,7 @@ src/
 
 ## テストと CI
 
-- Vitest + React Testing Library で 168 件(25 ファイル)。API クライアント、Firebase トークンの取り直し、金額と日付の表示、日本語ラベル、ホーム、ログイン画面(お試し用アカウントのボタンを含む)、出品(最低価格とその候補・写真・写真からの入力)、マイページ、購入の確認、価格交渉のモーダル、AI 同士の交渉(合意・不成立・エラーコード・購入への引き継ぎ・本人の側の得だけを出す)、成績表、ほかのフリマとの違い、規則の試し台、商品ページ(買い手・出品者・古い応答)、お知らせのベル、WebSocket(最初のメッセージで認証・つなぎ直し・合図で読み直す・切れているあいだの出来事をつなぎ直した後に出す。通信はテスト用の WebSocket に差しかえる)、はじめての方への案内
+- Vitest + React Testing Library で 183 件(27 ファイル)。API クライアント、Firebase トークンの取り直し、金額と日付の表示、日本語ラベル、ホーム、ログイン画面(お試し用アカウントのボタンを含む)、出品(最低価格とその候補・写真・写真からの入力)、マイページ、購入の確認、価格交渉のモーダル、AI 同士の交渉(合意・不成立・エラーコード・購入への引き継ぎ・本人の側の得だけを出す・得の棒・Gemini に渡すものの一覧)、成績表、ほかのフリマとの違い、規則の試し台、商品ページ(買い手・出品者・古い応答)、お知らせのベル、WebSocket(最初のメッセージで認証・つなぎ直し・合図で読み直す・切れているあいだの出来事をつなぎ直した後に出す。通信はテスト用の WebSocket に差しかえる)、はじめての方への案内
 - 新しい API(AI 同士の交渉・写真・お知らせ)は、バックエンドの `docs/api.md` の取り決めどおりの応答を返す fetch の差しかえでテストしている
 - GitHub Actions(`.github/workflows/ci.yml`)が、main への push とプルリクエストごとに `npm run lint` → `npm run typecheck` → `npm test` → `npm run build` を実行する。結果はこのページの先頭のバッジ
 

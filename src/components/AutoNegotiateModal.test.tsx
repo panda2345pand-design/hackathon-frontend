@@ -23,6 +23,7 @@ const AGREED: AutoNegotiation = {
   offer_id: 'o9',
   source: 'gemini',
   rule: '買い手の提示が売り手の提示以上になった往復で、2 つの中間の金額で合意します。',
+  ai_inputs: { given: ['商品名', '各往復の提示額'], withheld: ['売り手の最低価格', '買い手の上限'] },
   created_at: '2026-11-15T01:00:00Z',
 }
 
@@ -143,7 +144,21 @@ describe('AutoNegotiateModal', () => {
     expect(within(log).getAllByRole('group')).toHaveLength(6)
     expect(within(log).getByRole('group', { name: '3 往復目・出品者の AI:¥5,700' })).toBeInTheDocument()
     expect(screen.getByText('合意')).toBeInTheDocument()
-    expect(screen.getByText('¥5,800')).toBeInTheDocument()
+    expect(screen.getByText('¥5,800', { selector: '.ng-deal__amt' })).toBeInTheDocument()
+    // 得を円で見せる数直線:合意額 ── あなたの上限 ── 出品価格。緑の区間が、あなたの得(上限 − 合意額)
+    const bar = screen.getByRole('group', { name: 'あなたの得 ¥200(あなたの上限 ¥6,000 − 合意額 ¥5,800)' })
+    expect(within(bar).getByText('合意額')).toBeInTheDocument()
+    expect(within(bar).getByText('あなたの上限')).toBeInTheDocument()
+    expect(within(bar).getByText('出品価格')).toBeInTheDocument()
+    expect(within(bar).getByText('¥200')).toBeInTheDocument()
+    // Gemini に渡すもの・渡さないもの:サーバーが返した項目の名前を出す
+    await user.click(screen.getByRole('button', { name: 'Gemini に渡すもの・渡さないもの' }))
+    expect(within(await screen.findByRole('list', { name: '渡すもの' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(
+      AGREED.ai_inputs?.given,
+    )
+    expect(within(screen.getByRole('list', { name: '渡さないもの' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(
+      AGREED.ai_inputs?.withheld,
+    )
     // 買い手本人の得:入れた上限と比べて、いくら安く買えるか(主役)。出品価格と比べた値引きは、その下に参考として出す
     expect(screen.getByText('あなたが入れた上限 ¥6,000 より ¥200 安く買えます')).toBeInTheDocument()
     expect(screen.getByText('出品価格 ¥6,500 より ¥700 安い(11% 引き)')).toBeInTheDocument()
@@ -210,6 +225,10 @@ describe('AutoNegotiateModal', () => {
     expect(screen.queryByRole('button', { name: 'この金額で購入する' })).not.toBeInTheDocument()
     // 提示のどれかが上限と同じ金額の記録(2026-12-08 より前の規則の不成立)では、「表示されません」とは書かない
     expect(screen.getByText('あなたの上限:¥3,000(この金額は、あなたの提示として出品者にも表示されています)')).toBeInTheDocument()
+    // 不成立のときは、得の数直線を出さない(合意額が無い)。Gemini に渡すもの・渡さないものは、不成立でも出す
+    expect(screen.queryByRole('group', { name: /あなたの得/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/あなたの得/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Gemini に渡すもの・渡さないもの' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '上限を変えてもう一度' }))
 
@@ -302,6 +321,37 @@ describe('AutoNegotiateModal', () => {
 
     expect(await screen.findByText('合意')).toBeInTheDocument()
     expect(screen.queryByText(/あなたの上限/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: /あなたの得/ })).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: 'この金額で購入する' })).toBeEnabled())
+  })
+
+  it('ai_inputs が無い応答(古いバックエンド)では、「Gemini に渡すもの」を出さない(決め打ちの一覧で埋めない)', async () => {
+    const user = userEvent.setup()
+    stubReducedMotion()
+    const { ai_inputs: _omit, ...withoutInputs } = AGREED
+    mockFetch({ 'POST /items/i1/auto-negotiate': () => jsonResponse(200, withoutInputs) })
+    renderModal()
+
+    await start(user)
+
+    expect(await screen.findByText('合意')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Gemini に渡すもの/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/渡さないもの/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['上限が出品価格以上(出品価格で合意)', { agreed_price: 6500, max_price: 9000 }],
+    ['合意額が上限ちょうど', { agreed_price: 6000, max_price: 6000 }],
+  ])('%s のときは、得の数直線を出さない(文だけ)', async (_name, over) => {
+    const user = userEvent.setup()
+    stubReducedMotion()
+    mockFetch({ 'POST /items/i1/auto-negotiate': () => jsonResponse(200, { ...AGREED, ...over }) })
+    renderModal()
+
+    await start(user)
+
+    expect(await screen.findByText('合意')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: /あなたの得/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/あなたが入れた上限 ¥[0-9,]+ (より|ちょうど)/)).toBeInTheDocument()
   })
 })

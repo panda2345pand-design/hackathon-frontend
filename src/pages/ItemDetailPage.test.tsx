@@ -22,6 +22,7 @@ const NEGOTIATION: AutoNegotiation = {
   offer_id: 'o9',
   source: 'gemini',
   rule: '買い手の提示が売り手の提示以上になった往復で、2 つの中間の金額で合意します。',
+  ai_inputs: { given: ['商品名', '各往復の提示額'], withheld: ['売り手の最低価格', '買い手の上限'] },
   created_at: '2026-11-15T01:00:00Z',
 }
 
@@ -235,6 +236,12 @@ describe('ItemDetailPage(出品者)', () => {
     await user.click(within(section).getAllByRole('button', { name: 'やりとりを見る(1 往復)' })[0])
     expect(await within(section).findByRole('group', { name: '1 往復目・買い手の AI:¥5,900' })).toBeInTheDocument()
     expect(within(section).getByRole('group', { name: '1 往復目・あなたの AI:¥5,700' })).toBeInTheDocument()
+    // 出品者の記録にも「Gemini に渡すもの・渡さないもの」を出す(買い手の上限は、Gemini にも渡していない)。開いた記録のやりとりの下に出る
+    await user.click(within(section).getByRole('button', { name: 'Gemini に渡すもの・渡さないもの' }))
+    expect(within(await within(section).findByRole('list', { name: '渡さないもの' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '売り手の最低価格',
+      '買い手の上限',
+    ])
     // 出品者に AI 交渉のボタン(買い手用)は出さない
     expect(screen.queryByRole('button', { name: 'AI に交渉を任せる' })).not.toBeInTheDocument()
   })

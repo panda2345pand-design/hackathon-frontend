@@ -16,6 +16,7 @@ const AGREED: NegotiationPreview = {
   ],
   source: 'fallback',
   rule: '合意するかどうかは、買い手の上限が売り手の最低価格以上かどうかだけで決まります。',
+  ai_inputs: { given: ['商品名', '各往復の提示額'], withheld: ['売り手の最低価格', '買い手の上限'] },
 }
 
 const NO_DEAL: NegotiationPreview = {
@@ -72,6 +73,14 @@ describe('PlaygroundPage(規則の試し台)', () => {
     expect(screen.getByText(/買い手の上限 ¥3,900 が、売り手の最低価格 ¥4,200 に ¥300 届きませんでした/)).toBeInTheDocument()
     expect(screen.getByText(/実際の交渉では、相手の限度額に関わる金額は表示しません/)).toBeInTheDocument()
     expect(calls[0].body).toEqual({ list_price: 5000, min_price: 4200, max_price: 3900 })
+
+    // Gemini に渡すもの・渡さないもの:試し台は Gemini を使わないので、「実際の交渉でも」と範囲を付けて出す(不成立でも出す)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Gemini に渡すもの・渡さないもの' }))
+    expect(within(await screen.findByRole('list', { name: '渡さないもの' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '売り手の最低価格',
+      '買い手の上限',
+    ])
+    expect(screen.getByText(/この試し台は Gemini を使わず、定型文で流します。実際の交渉でも、/)).toBeInTheDocument()
   })
 
   it('最低価格が出品価格より高いと、送らずに欄の下で知らせる', async () => {

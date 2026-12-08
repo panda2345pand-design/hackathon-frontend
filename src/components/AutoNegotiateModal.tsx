@@ -8,6 +8,8 @@ import { prefersReducedMotion } from '../lib/motion'
 import { bubbleCount, defaultMaxPrice } from '../lib/negotiation'
 import type { AutoNegotiation, ItemDetail, PriceEstimate } from '../types'
 import { AiSourceBadge } from './AiSourceBadge'
+import { BuyerGainBar } from './BuyerGainBar'
+import { NegotiationAiInputs } from './NegotiationAiInputs'
 import { NegotiationTranscript } from './NegotiationTranscript'
 
 interface AutoNegotiateModalProps {
@@ -321,7 +323,12 @@ export function AutoNegotiateModal({
                     ? `出品価格 ${formatPrice(listPrice)} より ${formatPrice(saved)} 安い(${Math.round((saved / listPrice) * 100)}% 引き)`
                     : `出品価格 ${formatPrice(listPrice)} と同じ金額です`}
                 </Text>
-                <Text size="xs" c="dimmed" mt={6}>
+                {myMax !== null && (
+                  <div style={{ marginTop: 12 }}>
+                    <BuyerGainBar agreed={agreed} max={myMax} list={listPrice} />
+                  </div>
+                )}
+                <Text size="xs" c="dimmed" mt={myMax !== null ? 10 : 6}>
                   購入はまだ確定していません。あとで購入するときは、マイページの「出した価格交渉」から進めます。
                 </Text>
               </div>
@@ -355,6 +362,7 @@ export function AutoNegotiateModal({
                 </Text>
                 <AiSourceBadge source={result.source} />
               </Group>
+              <NegotiationAiInputs inputs={result.ai_inputs} />
             </div>
 
             {!playing && (

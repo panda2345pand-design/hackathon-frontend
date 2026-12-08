@@ -143,6 +143,15 @@ export interface NegotiationRound {
   seller_message: string
 }
 
+/**
+ * せりふを書く Gemini に渡す項目(given)と、渡さない項目(withheld)の名前。
+ * サーバーがプロンプトを作る所から返す(画面には決め打ちで書かない)。金額は入っていない
+ */
+export interface NegotiationAiInputs {
+  given: string[]
+  withheld: string[]
+}
+
 /** 規則の試し台(POST /ai/negotiation-preview)の入力。ログインなしで、自分で決めた 3 つの数字で規則を試す */
 export interface NegotiationPreviewInput {
   list_price: number
@@ -158,6 +167,8 @@ export interface NegotiationPreview {
   rounds: NegotiationRound[]
   source: AiSource
   rule: string
+  /** 本番の交渉で Gemini に渡す項目の名前(試し台そのものは Gemini を使わない)。古いバックエンドの応答には無い */
+  ai_inputs?: NegotiationAiInputs | null
 }
 
 /** AI 同士の交渉の記録。合意するか・いくらかはサーバーの規則が決め、Gemini はせりふだけを書く */
@@ -176,6 +187,8 @@ export interface AutoNegotiation {
   source: AiSource
   /** 合意の決め方の説明(日本語 1〜2 文) */
   rule: string
+  /** せりふを書く Gemini に渡す項目・渡さない項目の名前。古いバックエンドの応答には無い */
+  ai_inputs?: NegotiationAiInputs | null
   created_at: string
   /** 一覧(GET /items/{id}/negotiations)にだけ付く */
   buyer?: UserRef

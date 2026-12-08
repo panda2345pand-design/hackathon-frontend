@@ -2,6 +2,7 @@ import { Alert, Badge, Button, Group, NumberInput, Paper, SimpleGrid, Skeleton, 
 import { IconSparkles } from '@tabler/icons-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { previewNegotiation } from '../api'
+import { NegotiationAiInputs } from '../components/NegotiationAiInputs'
 import { NegotiationTranscript } from '../components/NegotiationTranscript'
 import { errorMessage } from '../lib/errors'
 import { formatPrice, parseYen } from '../lib/format'
@@ -287,6 +288,7 @@ export function PlaygroundPage({ stepMs = 500 }: { stepMs?: number }) {
                 定型文(試し台では Gemini を使いません)
               </Badge>
             </Group>
+            <NegotiationAiInputs inputs={result.ai_inputs} preview />
           </div>
           <div ref={endRef} />
         </Stack>

@@ -8,6 +8,7 @@ import { concernsItem, useRealtimeEvent } from '../lib/realtime'
 import { useApi } from '../lib/useApi'
 import type { ItemDetail } from '../types'
 import { AiSourceBadge } from './AiSourceBadge'
+import { NegotiationAiInputs } from './NegotiationAiInputs'
 import { NegotiationTranscript } from './NegotiationTranscript'
 
 interface SellerNegotiationPanelProps {
@@ -228,6 +229,8 @@ export function SellerNegotiationPanel({ item, onItemChanged }: SellerNegotiatio
                         </Text>
                         <AiSourceBadge source={record.source} />
                       </Group>
+                      {/* 出品者から見ても同じ:せりふを書く Gemini は、買い手の上限も、あなたの最低価格も知らない */}
+                      <NegotiationAiInputs inputs={record.ai_inputs} />
                     </Stack>
                   </Accordion.Panel>
                 </Accordion.Item>
