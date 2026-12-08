@@ -28,12 +28,14 @@ describe('NegotiationAiInputs(Gemini に渡すもの・渡さないもの)', () 
     const withheld = screen.getByRole('list', { name: '渡さないもの' })
     expect(within(withheld).getAllByRole('listitem').map((li) => li.textContent)).toEqual(INPUTS.withheld)
     expect(screen.getByText(/上限と最低価格を使うのは、金額を決める規則だけです/)).toBeInTheDocument()
-    // 言い過ぎない:「知らない金額は答えられない」まで。合意額が限度額と同じ金額になることがある、も書く
+    // 言い過ぎない:言えるのは「限度額としては渡していない」まで。提示額や進み方から推測されることがある、も同じ場所に書く
     expect(
       screen.getByText(
-        'Gemini は、どの金額が限度額なのかを知りません。知らない金額は、聞き出されても答えられません(合意額が、限度額と同じ金額になることはあります)。',
+        '上限と最低価格は、「限度額」としては Gemini に渡していません。ただし、提示額や交渉の進み方から推測されることはあります(合意額が、限度額と同じ金額になることもあります)。',
       ),
     ).toBeInTheDocument()
+    // 「知らない」「聞き出されても答えられない」とは書かない(Gemini は提示額と「動けない」の印を受け取るので、推測できる可能性がある)
+    expect(screen.queryByText(/知りません|答えられません|聞き出/)).not.toBeInTheDocument()
     expect(screen.queryByText(/この試し台は/)).not.toBeInTheDocument()
   })
 

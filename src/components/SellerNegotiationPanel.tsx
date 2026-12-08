@@ -229,7 +229,7 @@ export function SellerNegotiationPanel({ item, onItemChanged }: SellerNegotiatio
                         </Text>
                         <AiSourceBadge source={record.source} />
                       </Group>
-                      {/* 出品者から見ても同じ:せりふを書く Gemini は、買い手の上限も、あなたの最低価格も知らない */}
+                      {/* 出品者から見ても同じ:せりふを書く Gemini には、買い手の上限も、あなたの最低価格も「限度額」としては渡していない */}
                       <NegotiationAiInputs inputs={record.ai_inputs} />
                     </Stack>
                   </Accordion.Panel>

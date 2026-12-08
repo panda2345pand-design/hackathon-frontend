@@ -30,12 +30,46 @@ describe('BuyerGainBar(買い手の得の数直線)', () => {
     expect(screen.queryByText(/最低価格/)).not.toBeInTheDocument()
   })
 
-  it('得が小さくても大きくても、区間の幅は 10〜90% に収める(印が端に重ならないように)', () => {
-    const { unmount } = renderBar(9900, 10000, 100000)
-    expect(screen.getByRole('progressbar', { name: 'あなたの得 ¥100' })).toHaveStyle({ '--progress-section-size': '10%' })
+  /** 緑の区間の幅(%)と、上限の印(▲)の位置(%)を読む */
+  function drawn(gainLabel: string) {
+    const section = screen.getByRole('progressbar', { name: gainLabel })
+    const mark = screen.getByText('▲')
+    return {
+      width: Number.parseFloat(section.style.getPropertyValue('--progress-section-size')),
+      mark: Number.parseFloat(mark.style.left),
+    }
+  }
+
+  it.each([
+    // [名前, 合意額, 上限, 出品価格, 得, 本当の比率(%)]
+    ['ふつうの例', 5700, 6000, 6500, 300, 37.5],
+    ['得がごくわずか(レビューの例:本当は約 0.1%。10% に広げない)', 9900, 10000, 100000, 100, (100 / 90100) * 100],
+    ['得がごくわずか(ちょうど 0.1%)', 9000, 9010, 19000, 10, 0.1],
+    ['上限が出品価格に近い(本当は 99.9%。90% に縮めない)', 9000, 18990, 19000, 9990, 99.9],
+    ['上限が出品価格のすぐ下(1 円差)', 1000, 9999, 10000, 8999, (8999 / 9000) * 100],
+  ])('緑の区間の幅と上限の印の位置は、本当の比率で描く:%s', (_name, agreed, max, list, gain, percent) => {
+    renderBar(agreed, max, list)
+
+    const { width, mark } = drawn(`あなたの得 ¥${gain.toLocaleString('ja-JP')}`)
+    // 画面の値は有効 6 桁に丸まるので、小数 3 桁まで比べる(10% や 90% に切り詰めていれば、大きく外れる)
+    expect(width).toBeCloseTo(percent, 3)
+    expect(mark).toBeCloseTo(percent, 3)
+    // 灰色の区間は残り。2 つを足すと 100%
+    const rest = screen.getByRole('progressbar', { name: `あなたの上限と出品価格の差 ¥${(list - max).toLocaleString('ja-JP')}` })
+    expect(Number.parseFloat(rest.style.getPropertyValue('--progress-section-size'))).toBeCloseTo(100 - percent, 3)
+    // 得の金額は、区間の幅に関係なく、数字で出ている
+    expect(screen.getByText(`¥${gain.toLocaleString('ja-JP')}`)).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: new RegExp(`^あなたの得 ¥${gain.toLocaleString('ja-JP')}`) })).toBeInTheDocument()
+  })
+
+  it('緑の区間が細くて見えにくいとき(3% 未満)だけ、そのことを文で断る', () => {
+    const note = /棒の緑の区間は細くなっています/
+    const { unmount } = renderBar(9900, 10000, 100000) // 約 0.1%
+    expect(screen.getByText(note)).toBeInTheDocument()
+    expect(screen.getByText('¥100')).toBeInTheDocument()
     unmount()
-    renderBar(1000, 9900, 10000)
-    expect(screen.getByRole('progressbar', { name: 'あなたの得 ¥8,900' })).toHaveStyle({ '--progress-section-size': '90%' })
+    renderBar(5700, 6000, 6500) // 37.5%
+    expect(screen.queryByText(note)).not.toBeInTheDocument()
   })
 
   it.each([
