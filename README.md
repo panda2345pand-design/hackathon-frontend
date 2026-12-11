@@ -52,7 +52,7 @@ UTTC 10期 ハッカソン(AIコース)の課題「次世代フリマアプリ�
 - **構成**:ブラウザ → Vercel(Vite + React 19 + TypeScript + React Router + Mantine)→ HTTPS と WebSocket → Cloud Run(FastAPI)→ Cloud SQL(MySQL)。Gemini(Vertex AI)と機械学習モデルは、バックエンドが呼ぶ
 - **画面にビジネスロジックを置かない**:ID・購入金額・交渉の成立は、すべてバックエンドが決める。画面は API の値を出すだけ([方針](#方針))
 - **WebSocket**:お知らせをその場で出す。届くのは「できた」という合図だけで、中身は API で読み直す。切れたらつなぎ直し、そのあいだは 30 秒ごとに読む(`src/lib/realtime.ts`)
-- **テスト**:Vitest + React Testing Library で 232 件(33 ファイル)。バックエンドは pytest 256 件。GitHub Actions が main への push とプルリクエストごとに、lint → 型チェック → テスト → ビルドを実行する(上のバッジ)
+- **テスト**:Vitest + React Testing Library で 253 件(35 ファイル)。バックエンドは pytest 256 件。GitHub Actions が main への push とプルリクエストごとに、lint → 型チェック → テスト → ビルドを実行する(上のバッジ)
 - **設計の正本**:API の仕様はバックエンドの [docs/api.md](https://github.com/panda2345pand-design/hackathon-backend/blob/main/docs/api.md)、交渉の規則を測った数字は [docs/negotiation_report.md](https://github.com/panda2345pand-design/hackathon-backend/blob/main/docs/negotiation_report.md)。設計の判断・機械学習の数字・限界は、[バックエンドの README](https://github.com/panda2345pand-design/hackathon-backend#readme) にまとめてある
 
 ## 60 秒で試す
@@ -209,7 +209,7 @@ src/
 
 ## テストと CI
 
-- Vitest + React Testing Library で 232 件(33 ファイル)。API クライアント、Firebase トークンの取り直し、金額と日付の表示、日本語ラベル、ホーム、ログイン画面(お試し用アカウントのボタンを含む)、出品(最低価格とその候補・写真・写真からの入力)、マイページ、購入の確認、価格交渉のモーダル、AI 同士の交渉(合意・不成立・エラーコード・購入への引き継ぎ・本人の側の得だけを出す・得の棒・Gemini に渡すものの一覧)、成績表、ほかのフリマとの違い、規則の試し台(トップからの自動再生を含む)、歩み寄りメーター(途中で結果を先に見せない・差が 0・不成立)、商品ページ(買い手・出品者・古い応答)、お知らせのベル、WebSocket(最初のメッセージで認証・つなぎ直し・合図で読み直す・切れているあいだの出来事をつなぎ直した後に出す。通信はテスト用の WebSocket に差しかえる)、はじめての方への案内、トップのヒーロー、AI 専属店員(推しトーク・質問・エラー)、AI 交渉のキャラ選び、AI ライブ競り(開催・スマホ参加・100 円刻みの上限・会場の大画面・QR コード)
+- Vitest + React Testing Library で 253 件(35 ファイル)。API クライアント、Firebase トークンの取り直し、金額と日付の表示、日本語ラベル、ホーム、ログイン画面(お試し用アカウントのボタンを含む)、出品(最低価格とその候補・写真・写真からの入力)、マイページ、購入の確認、価格交渉のモーダル、AI 同士の交渉(合意・不成立・エラーコード・購入への引き継ぎ・本人の側の得だけを出す・得の棒・Gemini に渡すものの一覧)、成績表、ほかのフリマとの違い、規則の試し台(トップからの自動再生を含む)、歩み寄りメーター(途中で結果を先に見せない・差が 0・不成立)、商品ページ(買い手・出品者・古い応答)、お知らせのベル、WebSocket(最初のメッセージで認証・つなぎ直し・合図で読み直す・切れているあいだの出来事をつなぎ直した後に出す。通信はテスト用の WebSocket に差しかえる)、はじめての方への案内、トップのヒーロー、AI 専属店員(推しトーク・質問・エラー)、AI 交渉のキャラ選び、AI ライブ競り(開催・スマホ参加・100 円刻みの上限・会場の大画面・QR コード・締切から結果までの表示・時間切れ・つながりにくいときの知らせ・落札額の決まり方の言い分け・AI の練習相手の印)
 - 新しい API(AI 同士の交渉・写真・お知らせ)は、バックエンドの `docs/api.md` の取り決めどおりの応答を返す fetch の差しかえでテストしている
 - GitHub Actions(`.github/workflows/ci.yml`)が、main への push とプルリクエストごとに `npm run lint` → `npm run typecheck` → `npm test` → `npm run build` を実行する。結果はこのページの先頭のバッジ
 

@@ -35,14 +35,15 @@ export const SOLD_RESULT: AuctionResult = {
   winner_nickname: 'ふうた',
   winner_persona: 'butler',
   final_price: 6300,
-  second_highest_cap: 6200,
+  // backend の規則どおり、落札額 = 2番目の上限を 100 円単位に切り上げた額
+  second_highest_cap: 6250,
   start_price: 3000,
   total_bidders: 3,
   rule_summary: '2番目に高い上限をもとに決めるヴィックリー規則',
   events: [
     { at_ms: 2000, price: 3800, kind: 'drop', bid_id: 'b1', nickname: 'たかし', persona: 'direct', line: '悔しいけどここまで！' },
     { at_ms: 6000, price: 6200, kind: 'final_duel', bid_id: null, nickname: null, persona: null, line: '残り2人の一騎打ち！' },
-    { at_ms: 8000, price: 6200, kind: 'drop', bid_id: 'b2', nickname: 'みさき', persona: 'osaka', line: 'あかん高すぎるわ〜' },
+    { at_ms: 8000, price: 6250, kind: 'drop', bid_id: 'b2', nickname: 'みさき', persona: 'osaka', line: 'あかん高すぎるわ〜' },
     { at_ms: 9000, price: 6300, kind: 'sold', bid_id: 'b3', nickname: 'ふうた', persona: 'butler', line: '落札！決めたのは2番目の人の上限です。' },
   ],
   commentary: ['執事の粘り勝ち！'],

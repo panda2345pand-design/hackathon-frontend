@@ -89,7 +89,7 @@ export function AiClerkPanel({ itemId, itemTitle }: AiClerkPanelProps) {
               AI 専属店員に聞く
             </Text>
             <Badge size="sm" variant="filled" className="ai-clerk__badge" tt="none">
-              出品者へのコメント不要・即レス
+              出品者へのコメント不要・その場で回答
             </Badge>
           </Group>
           <Text size="xs" c="dimmed" mt={4} lineClamp={1}>

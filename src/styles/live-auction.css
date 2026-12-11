@@ -540,8 +540,73 @@
 
 .la-screen-qr {
   /* 720px の高さに QR・番号・店員の実演が収まる大きさ(縦が広い画面ではもっと大きく) */
-  width: min(100%, 36vh, 340px);
+  width: min(100%, 30vh, 340px);
   margin: 0 auto;
+}
+
+/* 大画面の店員の実演は、長い文(Gemini の 2〜3 文)でも 720px の下にはみ出さないよう 4 行で切る */
+.la-screen-pitch-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}
+
+.la-qr-fallback {
+  color: #091915;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+  padding: 18px;
+  text-align: center;
+}
+
+/* 人数が増えたら、カードを小さくして大画面に収める */
+.la-agents[data-dense='true'] {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.la-agents[data-dense='true'] .la-agent {
+  padding: 8px 10px;
+}
+
+.la-agents[data-dense='true'] .la-agent-emoji {
+  height: 26px;
+  width: 26px;
+}
+
+.la-agents[data-dense='true'] .la-bubble {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  display: -webkit-box;
+  font-size: 12px;
+  line-clamp: 1;
+  overflow: hidden;
+}
+
+/* 開催者が足した AI だけの参加者(本物の参加者と見分けられるように) */
+.la-agent[data-demo='true'] {
+  border-style: dashed;
+}
+
+.la-demo-tag {
+  border: 1px solid var(--la-line);
+  border-radius: 999px;
+  color: var(--la-muted);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 6px;
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  white-space: nowrap;
+}
+
+/* 右上の印と名前が重ならないように */
+.la-agent[data-demo='true'] .la-agent-name {
+  padding-right: 72px;
 }
 
 .la-replay {
@@ -655,6 +720,109 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 12px;
+}
+
+/* ---- 通信が不安定なときの知らせ ---- */
+.la-notice {
+  background: rgb(245 158 11 / 0.14);
+  border: 1px solid rgb(245 158 11 / 0.45);
+  border-radius: 12px;
+  color: var(--la-ink);
+  font-size: 14px;
+  font-weight: 700;
+  padding: 8px 14px;
+}
+
+/* ---- 締切から結果が届くまで ---- */
+.la-closing {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  padding: 40px 28px;
+  text-align: center;
+}
+
+.la-closing[data-compact='true'] {
+  padding: 26px 18px;
+}
+
+.la-closing-gavel {
+  animation: la-gavel 1.2s ease-in-out infinite;
+  font-size: 56px;
+  line-height: 1;
+  transform-origin: 80% 80%;
+}
+
+.la-closing[data-compact='true'] .la-closing-gavel {
+  font-size: 40px;
+}
+
+.la-closing-title {
+  font-size: clamp(20px, 3vw, 34px);
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.la-closing-bar {
+  background: var(--la-card-strong);
+  border-radius: 999px;
+  height: 6px;
+  max-width: 420px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.la-closing-bar > span {
+  animation: la-closing-bar 1.4s ease-in-out infinite;
+  background: var(--la-emerald);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+  width: 40%;
+}
+
+.la-closing-step {
+  animation: la-closing-step 0.4s ease-out;
+  color: var(--la-emerald);
+  font-size: clamp(15px, 1.8vw, 20px);
+  font-weight: 700;
+}
+
+.la-closing-note {
+  font-size: 14px;
+}
+
+@keyframes la-gavel {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  40% {
+    transform: rotate(-28deg);
+  }
+  55% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes la-closing-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes la-closing-step {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* ---- 動きを減らす設定 ---- */

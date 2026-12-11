@@ -1,9 +1,11 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   type AuctionEvent,
   type AuctionParticipant,
   type AuctionResult,
+  DENSE_AGENTS_AFTER,
   personaInfo,
+  priceBasisText,
   type ReplayFrame,
 } from '../lib/auctionApi'
 import { formatPrice } from '../lib/format'
@@ -11,8 +13,22 @@ import { qrSvg } from '../lib/qrSvg'
 
 /** 参加用 URL の QR コード(外部ライブラリなし・src/lib/qrSvg.ts で作る) */
 export function LiveQrCode({ url, className }: { url: string; className?: string }) {
-  // 中身は自前で作った SVG(数字と記号だけの path)なので、そのまま差し込んでよい
-  const svg = useMemo(() => qrSvg(url, { dark: '#091915' }), [url])
+  // 中身は自前で作った SVG(数字と記号だけの path)なので、そのまま差し込んでよい。
+  // QR に入りきらない長い URL(154 バイト超)では作れないので、大画面ごと落ちないよう URL の文字だけを出す
+  const svg = useMemo(() => {
+    try {
+      return qrSvg(url, { dark: '#091915' })
+    } catch {
+      return null
+    }
+  }, [url])
+  if (svg === null) {
+    return (
+      <div className={`la-qr la-qr-fallback ${className ?? ''}`} data-testid="live-qr-fallback">
+        QR コードを作れませんでした。下の番号か URL で参加してください
+      </div>
+    )
+  }
   return (
     <div
       className={`la-qr ${className ?? ''}`}
@@ -43,7 +59,10 @@ export function PersonaBadge({ persona }: { persona: string | null | undefined }
 
 export type AgentState = 'waiting' | 'dropped' | 'duel' | 'winner'
 
-/** 参加者の AI 代理人のカード。上限は誰にも見せない(サーバーも返さない) */
+/**
+ * 参加者の AI 代理人のカード。上限は出さない(サーバーも返さない。降りた人は、降りた値段が実況に出る)。
+ * 開催者が足した AI だけの参加者(is_demo_bot)は「AI の練習相手」の印を付けて、本物の参加者と見分けられるようにする
+ */
 export function AgentCard({
   participant,
   state = 'waiting',
@@ -56,7 +75,7 @@ export function AgentCard({
   const info = personaInfo(participant.persona)
   const bubble = line ?? participant.note
   return (
-    <div className="la-agent" data-state={state} data-testid="agent-card">
+    <div className="la-agent" data-state={state} data-demo={participant.is_demo_bot ? 'true' : 'false'} data-testid="agent-card">
       <div className="la-agent-head">
         <span className="la-agent-emoji" aria-hidden="true">
           {info.emoji}
@@ -64,6 +83,7 @@ export function AgentCard({
         <div style={{ minWidth: 0 }}>
           <div className="la-agent-name">{participant.nickname}</div>
           <PersonaBadge persona={participant.persona} />
+          {participant.is_demo_bot ? <span className="la-demo-tag">AI の練習相手</span> : null}
         </div>
       </div>
       {bubble ? <div className="la-bubble">{bubble}</div> : null}
@@ -85,6 +105,55 @@ export function RemainingTimer({ seconds, fontSize }: { seconds: number; fontSiz
     >
       {m}:{String(s).padStart(2, '0')}
     </span>
+  )
+}
+
+/** 部屋を読めない状態が続いたときの小さな知らせ(読み直しは裏で続いている) */
+export function ConnectionNotice({ message }: { message: string }) {
+  return (
+    <div className="la-notice" role="status">
+      {message}
+    </div>
+  )
+}
+
+/** 締めの表示で順に出す、いま AI がしていること */
+const CLOSING_STEPS = [
+  '全員の上限を、公開した規則で比べています',
+  '2番目に高い上限から、落札額を決めています',
+  'AI 代理人のひとことと実況を書いています',
+] as const
+
+/** 締めの表示で、次の一文に進むまでの時間 */
+const CLOSING_STEP_MS = 1800
+
+/**
+ * 締切から結果が届くまでの表示(最大 10 秒ほど)。無言に見えないよう、木槌・流れる帯・いま AI がしていることを順に出す。
+ * 大画面とスマホの両方で使う。
+ */
+export function ClosingPanel({ participants, compact = false }: { participants: number; compact?: boolean }) {
+  const [step, setStep] = useState(0)
+  useEffect(() => {
+    const id = window.setInterval(() => setStep((s) => (s + 1) % CLOSING_STEPS.length), CLOSING_STEP_MS)
+    return () => window.clearInterval(id)
+  }, [])
+  return (
+    <section className="la-card la-closing" data-compact={compact ? 'true' : 'false'} aria-label="締切後の準備">
+      <div className="la-closing-gavel" aria-hidden="true">
+        🔨
+      </div>
+      <div className="la-closing-title" role="status">
+        締切！AI が結果をまとめています
+      </div>
+      <div className="la-muted la-closing-sub">{participants} 人の AI 代理人の上限がそろいました</div>
+      <div className="la-closing-bar" aria-hidden="true">
+        <span />
+      </div>
+      <div className="la-closing-step" key={step} data-testid="closing-step">
+        {CLOSING_STEPS[step]}…
+      </div>
+      <div className="la-muted la-closing-note">まもなく、大画面とスマホで同時に競りが始まります</div>
+    </section>
   )
 }
 
@@ -143,7 +212,7 @@ export function SoldBanner({ result, compact = false }: { result: AuctionResult;
         {info.emoji} {result.winner_nickname} さん({info.label})の AI 代理人
       </div>
       <p style={{ margin: '10px 0 0', fontSize: compact ? 14 : 18, fontWeight: 700 }}>
-        決めたのは2番目の人の上限。勝者の上限は非公開
+        {priceBasisText(result)}
       </p>
       {result.commentary.length > 0 ? (
         <div style={{ marginTop: 10, fontSize: compact ? 13 : 16 }} className="la-muted">
@@ -219,7 +288,11 @@ export function ReplayView({
       )}
 
       {participants.length > 0 ? (
-        <div className="la-agents" style={compact ? { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } : undefined}>
+        <div
+          className="la-agents"
+          data-dense={!compact && participants.length > DENSE_AGENTS_AFTER ? 'true' : 'false'}
+          style={compact ? { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } : undefined}
+        >
           {participants.map((p) => {
             const { state, line } = agentStateOf(p, frame, result)
             return <AgentCard key={p.bid_id} participant={p} state={state} line={line} />

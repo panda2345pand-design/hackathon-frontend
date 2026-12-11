@@ -4,6 +4,7 @@ import {
   Button,
   Group,
   Paper,
+  PasswordInput,
   SegmentedControl,
   SimpleGrid,
   Stack,
@@ -118,7 +119,7 @@ function JoinLobby() {
             AI ライブ競り
           </Title>
           <Text mt={6} style={{ color: 'rgb(236 253 245 / 0.75)' }}>
-            会場のみんながスマホで「上限」と「キャラ」を 1 回入れるだけ。大画面で AI 代理人が競り合い、木槌で落札が決まります。
+            会場のみんながスマホで「上限」と「キャラ」を 1 回入れるだけ。大画面で AI 代理人がキャラの口調で競り合います。落札額を決めるのは AI ではなく、公開した規則(2番目に高い上限)です。
           </Text>
         </div>
         <form onSubmit={join} noValidate>
@@ -241,7 +242,8 @@ function CreateForm() {
         reserve_price: reserve,
         duration_seconds: Number(values.duration),
         mode: values.mode,
-        seed_demo_bots: values.seedBots,
+        // 本番購入モードでは AI の練習相手を入れない(練習相手の上限で、本物の買い手の支払額が上がってしまうため)
+        seed_demo_bots: values.mode === 'guest' && values.seedBots,
       })
       navigate(`/live/${created.join_code}/screen`)
     } catch (e) {
@@ -310,12 +312,15 @@ function CreateForm() {
             onChange={(e) => set('start', e.currentTarget.value.replace(/[^\d]/g, ''))}
             error={errors.start}
           />
-          <TextInput
+          {/* 大画面に映したまま開催しても会場に見えないよう、ふだんは伏せ字にする(目のボタンで表示) */}
+          <PasswordInput
             label="最低落札価格(円)"
             description="これに届かなければ不成立。参加者には見えません"
             inputWrapperOrder={['label', 'input', 'description', 'error']}
             inputMode="numeric"
+            autoComplete="off"
             leftSection="¥"
+            visibilityToggleButtonProps={{ 'aria-label': '最低落札価格の表示を切り替える' }}
             value={values.reserve}
             onChange={(e) => set('reserve', e.currentTarget.value.replace(/[^\d]/g, ''))}
             error={errors.reserve}
@@ -354,17 +359,21 @@ function CreateForm() {
             {!itemId ? '(本番購入モードは、出品中の商品ページから開催したときに選べます)' : ''}
           </Text>
         </div>
-        <Switch
-          checked={values.seedBots}
-          onChange={(e) => set('seedBots', e.currentTarget.checked)}
-          label="仕込みの AI 代理人 3 人を入れる(会場テスト・1人でも盛り上がる)"
-        />
+        {values.mode === 'guest' ? (
+          <Switch
+            checked={values.seedBots}
+            onChange={(e) => set('seedBots', e.currentTarget.checked)}
+            label="AI の練習相手 3 人を入れる"
+            description="参加者が少なくても競りになるよう、AI だけの参加者を足します。大画面には「AI の練習相手」と表示します(体験モードだけ)"
+          />
+        ) : null}
         {failure ? (
           <Alert color="red" role="alert">
             {failure}
           </Alert>
         ) : null}
-        <Button type="submit" size="lg" loading={sending}>
+        {/* スマホ幅では 2 行に折り返す(1 行のままだと文字が切れる) */}
+        <Button type="submit" size="lg" loading={sending} h="auto" py="sm" styles={{ label: { whiteSpace: 'normal' } }}>
           ライブ競りを開始して大画面を開く
         </Button>
       </Stack>

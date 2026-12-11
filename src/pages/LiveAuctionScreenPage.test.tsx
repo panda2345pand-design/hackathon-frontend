@@ -33,7 +33,7 @@ describe('LiveAuctionScreenPage(会場の大画面)', () => {
     expect(within(banner).getByText('¥6,300')).toBeInTheDocument()
     expect(within(banner).getByText('決めたのは2番目の人の上限。勝者の上限は非公開')).toBeInTheDocument()
     expect(within(banner).getByText(/ふうた さん\(ていねいな執事\)/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '同じ条件でもう一度開催' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '同じ商品でもう一度開催' })).toHaveAttribute(
       'href',
       expect.stringContaining('/live/new?'),
     )

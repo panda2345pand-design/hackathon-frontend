@@ -31,7 +31,6 @@ export interface CreatedAuction {
   title: string
   image_url: string | null
   start_price: number
-  reserve_price: number
   ai_market_price: number | null
   sales_pitch: string
   mode: AuctionMode
@@ -151,7 +150,7 @@ export interface PersonaInfo {
 }
 
 export const PERSONAS: PersonaInfo[] = [
-  { id: 'standard', label: '標準', short: 'おまかせ', emoji: '🤖' },
+  { id: 'standard', label: '標準', short: 'おまかせ', emoji: '🙂' },
   { id: 'osaka', label: '大阪のおばちゃん', short: '大阪', emoji: '🐯' },
   { id: 'butler', label: 'ていねいな執事', short: '執事', emoji: '🎩' },
   { id: 'direct', label: '熱血マニア', short: 'マニア', emoji: '🔥' },
@@ -183,6 +182,14 @@ export function saveAuctionToken(code: string, token: string): void {
 
 // ---- 通信 ----
 
+/**
+ * 1 回の問い合わせを待つ長さ。締め(締切後の最初の GET と「今すぐ開始」)はサーバーが Gemini を最大 10 秒待つので、
+ * それより長くする。会場の回線で応答が返らないまま固まっても、ここで切れば次の周期で読み直せる。
+ */
+export const AUCTION_TIMEOUT_MS = 12_000
+
+export const TIMEOUT_MESSAGE = 'サーバーの応答に時間がかかっています。少し待ってから、もう一度お試しください'
+
 interface AuctionRequestOptions {
   method?: 'GET' | 'POST'
   body?: unknown
@@ -197,17 +204,28 @@ async function auctionRequest<T>(path: string, options: AuctionRequestOptions = 
   if (token) headers.Authorization = `Bearer ${token}`
   if (auctionToken) headers['X-Auction-Token'] = auctionToken
 
+  const controller = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, AUCTION_TIMEOUT_MS)
   let response: Response
+  let text: string
   try {
     response = await fetch(`${API_URL}${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
     })
+    text = await response.text()
   } catch {
+    if (timedOut) throw new ApiError(0, 'timeout', TIMEOUT_MESSAGE)
     throw new ApiError(0, 'network', 'サーバーに接続できませんでした。通信環境を確認して、もう一度お試しください')
+  } finally {
+    clearTimeout(timer)
   }
-  const text = await response.text()
   let payload: unknown
   try {
     payload = text ? (JSON.parse(text) as unknown) : undefined
@@ -344,6 +362,41 @@ export function replayFrame(result: AuctionResult, elapsedMs: number): ReplayFra
 export function replayStartMs(room: Pick<AuctionRoom, 'closed_at' | 'entry_closes_at'>): number | null {
   return parseServerMs(room.closed_at) ?? parseServerMs(room.entry_closes_at)
 }
+
+/**
+ * 落札額を何が決めたか。backend の規則(auction_rule.price_for)は
+ * 落札額 = min(勝者の上限, 100 円切り上げ(max(最低落札価格, 2番目の上限)))。
+ * 2番目の人がいない、または 2番目の上限(100 円切り上げ)より落札額が高いなら、決めたのは最低落札価格。
+ */
+export function priceBasis(result: Pick<AuctionResult, 'second_highest_cap' | 'final_price'>): 'second' | 'reserve' {
+  const second = result.second_highest_cap
+  if (second === null) return 'reserve'
+  if (result.final_price !== null && result.final_price > ceilToStep(second)) return 'reserve'
+  return 'second'
+}
+
+/** 落札額の決まり方を、画面に出す一文にする */
+export function priceBasisText(result: Pick<AuctionResult, 'second_highest_cap' | 'final_price'>): string {
+  if (priceBasis(result) === 'second') return '決めたのは2番目の人の上限。勝者の上限は非公開'
+  return result.second_highest_cap === null
+    ? '競う相手がいなかったので、出品者が決めた最低落札価格で落札。勝者の上限は非公開'
+    : '2番目の上限が最低落札価格に届かなかったので、最低落札価格で落札。勝者の上限は非公開'
+}
+
+/** 参加者を「本物の参加者」と「開催者が足した AI の練習相手(is_demo_bot)」に分けて数える */
+export function countParticipants(participants: Pick<AuctionParticipant, 'is_demo_bot'>[]): { people: number; bots: number } {
+  const bots = participants.filter((p) => p.is_demo_bot).length
+  return { people: participants.length - bots, bots }
+}
+
+/** 人数の表示(例:「5 人が参加中(ほかに AI の練習相手 3 人)」) */
+export function participantsLabel(participants: Pick<AuctionParticipant, 'is_demo_bot'>[]): string {
+  const { people, bots } = countParticipants(participants)
+  return bots > 0 ? `${people} 人が参加中(ほかに AI の練習相手 ${bots} 人)` : `${people} 人が参加中`
+}
+
+/** この人数を超えたら、大画面のカードを小さくする(1280×720 に収める) */
+export const DENSE_AGENTS_AFTER = 9
 
 /** 参加用の URL(この画面を開いている場所と同じ origin) */
 export function joinUrl(code: string): string {

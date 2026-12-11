@@ -3,9 +3,10 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/context'
-import { LiveBadge, RemainingTimer, ReplayView } from '../components/LiveAuctionParts'
+import { ClosingPanel, ConnectionNotice, LiveBadge, RemainingTimer, ReplayView } from '../components/LiveAuctionParts'
 import {
   type AuctionPersona,
+  type AuctionResult,
   type AuctionRoom,
   CAP_MAX,
   CAP_STEP,
@@ -14,22 +15,29 @@ import {
   getMyAuctionResult,
   loadAuctionToken,
   type MyAuctionResult,
+  participantsLabel,
   PERSONAS,
   personaInfo,
   placeAuctionBid,
+  priceBasis,
   saveAuctionToken,
 } from '../lib/auctionApi'
 import { errorMessage } from '../lib/errors'
 import { formatPrice, parseYen } from '../lib/format'
-import { secondsLeft, useLiveAuction, useStageClock } from '../lib/useLiveAuction'
+import { acceptingEntries, secondsLeft, UNSTABLE_MESSAGE, useLiveAuction, useStageClock } from '../lib/useLiveAuction'
 
 const NICKNAME_MAX = 12
+/** 自分の結果(/me)を読み直す回数と間隔 */
+const ME_RETRY_LIMIT = 4
+const ME_RETRY_MS = 2000
 const NOTE_MAX = 30
 
 interface Seat {
   nickname: string
   persona: AuctionPersona
   cap: number | null
+  /** 送ったひとこと(/me は返さないので、入れ直しで消えないようにこの端末で持つ) */
+  note?: string
 }
 
 type FormErrors = Partial<Record<'nickname' | 'cap' | 'note', string>>
@@ -59,7 +67,7 @@ function BidForm({
   const [nickname, setNickname] = useState(initial?.nickname ?? '')
   const [cap, setCap] = useState<number | string>(initial?.cap ?? '')
   const [persona, setPersona] = useState<AuctionPersona>(initial?.persona ?? 'standard')
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(initial?.note ?? '')
   const [errors, setErrors] = useState<FormErrors>({})
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
@@ -90,10 +98,11 @@ function BidForm({
         cap: capYen,
         persona,
         note: note.trim(),
-        guest_token: token,
+        // 別のタブで先に参加していたら、その合言葉で送る(同じ人が 2 席取らないように)
+        guest_token: loadAuctionToken(room.join_code) ?? token,
       })
       saveAuctionToken(room.join_code, placed.guest_token)
-      onPlaced({ nickname: placed.nickname, persona: placed.persona, cap: placed.cap }, placed.guest_token)
+      onPlaced({ nickname: placed.nickname, persona: placed.persona, cap: placed.cap, note: note.trim() }, placed.guest_token)
     } catch (e) {
       if (e instanceof ApiError && e.code === 'invalid_cap') setErrors({ cap: CAP_STEP_MESSAGE })
       setFailure(errorMessage(e))
@@ -194,7 +203,7 @@ function BidForm({
           </Button>
         ) : null}
         <Text size="sm" c="dimmed">
-          上限は誰にも見えません。勝ったら2番目の人の上限で買えるので、本当に出せる額をそのまま入れるのが一番得です
+          勝った人の上限は誰にも見えません。降りた人は、降りた値段が大画面に出ます。勝ったら「2番目に高い上限」で買えるので、本当に出せる額をそのまま入れるのが一番得です
         </Text>
       </Stack>
     </form>
@@ -202,7 +211,17 @@ function BidForm({
 }
 
 /** 決着のあとの、自分の結果 */
-function MyResult({ me, mode, onClose }: { me: MyAuctionResult; mode: AuctionRoom['mode']; onClose: () => void }) {
+function MyResult({
+  me,
+  result,
+  mode,
+  onClose,
+}: {
+  me: MyAuctionResult
+  result: AuctionResult
+  mode: AuctionRoom['mode']
+  onClose: () => void
+}) {
   const guestNote =
     mode === 'guest' ? (
       <p style={{ margin: '12px 0 0', fontSize: 13, opacity: 0.85 }}>体験モードのため実際のお金は動きません</p>
@@ -226,7 +245,9 @@ function MyResult({ me, mode, onClose }: { me: MyAuctionResult; mode: AuctionRoo
               ? `上限より ${formatPrice(me.saved_yen)} 安く買えました`
               : '上限の金額で落札しました'}
           </p>
-          <p style={{ margin: '4px 0 0', fontSize: 14 }}>(決めたのは2番目の人の上限)</p>
+          <p style={{ margin: '4px 0 0', fontSize: 14 }}>
+            {priceBasis(result) === 'second' ? '(決めたのは2番目の人の上限)' : '(決めたのは出品者の最低落札価格)'}
+          </p>
           {guestNote}
           <div style={{ display: 'grid', gap: 10, marginTop: 22 }}>
             {me.can_purchase && me.item_id ? (
@@ -249,7 +270,7 @@ function MyResult({ me, mode, onClose }: { me: MyAuctionResult; mode: AuctionRoo
           ? `${formatPrice(me.dropped_at_price)} で降りました。`
           : '今回は落札できませんでした。'}
       </div>
-      <p style={{ margin: '6px 0 0', fontSize: 16 }}>あなたは支払っていません</p>
+      <p style={{ margin: '6px 0 0', fontSize: 16 }}>お支払いはありません</p>
       {guestNote}
     </section>
   )
@@ -263,7 +284,7 @@ export function LiveAuctionJoinPage() {
   const { code = '' } = useParams()
   const location = useLocation()
   const { status: authStatus } = useAuth()
-  const { room, error, offsetMs, reload } = useLiveAuction(code)
+  const { room, error, offsetMs, reload, unstable } = useLiveAuction(code)
   const { serverNow, frame } = useStageClock(room, offsetMs)
   const [token, setToken] = useState<string | null>(() => loadAuctionToken(code))
   const [seat, setSeat] = useState<Seat | null>(null)
@@ -292,18 +313,26 @@ export function LiveAuctionJoinPage() {
     }
   }, [code, isOpen, canAskMe, token])
 
-  // 決着したら自分の結果を読む(見せるのは再生が終わってから)
+  // 決着したら自分の結果を読む(見せるのは再生が終わってから)。
+  // 回線が一瞬切れて読めなかった勝者にも祝福と「購入へ進む」が出るよう、失敗したら間をおいて読み直す
   useEffect(() => {
     if (status !== 'closed' || !canAskMe) return
     let cancelled = false
-    getMyAuctionResult(code, token).then(
-      (res) => {
-        if (!cancelled) setMe(res)
-      },
-      () => {},
-    )
+    let timer: number | undefined
+    const load = (attempt: number) => {
+      getMyAuctionResult(code, token).then(
+        (res) => {
+          if (!cancelled) setMe(res)
+        },
+        () => {
+          if (!cancelled && attempt < ME_RETRY_LIMIT) timer = window.setTimeout(() => load(attempt + 1), ME_RETRY_MS)
+        },
+      )
+    }
+    load(1)
     return () => {
       cancelled = true
+      window.clearTimeout(timer)
     }
   }, [status, code, token, canAskMe])
 
@@ -344,6 +373,7 @@ export function LiveAuctionJoinPage() {
           </span>
         </header>
 
+        {unstable ? <ConnectionNotice message={UNSTABLE_MESSAGE} /> : null}
         {room.image_url ? <img className="la-phone-photo" src={room.image_url} alt={room.title} /> : null}
         <section>
           <h1 style={{ margin: 0, fontSize: 24, lineHeight: 1.25 }}>{room.title}</h1>
@@ -369,7 +399,7 @@ export function LiveAuctionJoinPage() {
           </div>
         </section>
 
-        {room.status === 'open' ? (
+        {acceptingEntries(room, serverNow) ? (
           <>
             {room.sales_pitch ? (
               <div className="la-pitch">
@@ -383,7 +413,7 @@ export function LiveAuctionJoinPage() {
               </div>
               <RemainingTimer seconds={left} fontSize={64} />
               <div className="la-muted" style={{ fontSize: 13, marginTop: 4 }}>
-                いま {room.participants.length} 人が参加中
+                いま {participantsLabel(room.participants)}
               </div>
             </div>
 
@@ -436,16 +466,13 @@ export function LiveAuctionJoinPage() {
               />
             )}
           </>
-        ) : room.status === 'closing' || !room.result || !frame ? (
-          <div className="la-card" style={{ textAlign: 'center', padding: 28 }}>
-            <Loader color="teal" />
-            <div style={{ fontWeight: 800, marginTop: 12, fontSize: 18 }}>締切！AI 代理人が競りの準備をしています…</div>
-          </div>
+        ) : room.status !== 'closed' || !room.result || !frame ? (
+          <ClosingPanel participants={room.participants.length} compact />
         ) : (
           <>
             <ReplayView participants={room.participants} result={room.result} frame={frame} compact />
             {replayDone && me && !(me.won && celebrateClosed) ? (
-              <MyResult me={me} mode={room.mode} onClose={() => setCelebrateClosed(true)} />
+              <MyResult me={me} result={room.result} mode={room.mode} onClose={() => setCelebrateClosed(true)} />
             ) : null}
             {replayDone && me?.won && celebrateClosed ? (
               <section className="la-card" style={{ textAlign: 'center' }}>

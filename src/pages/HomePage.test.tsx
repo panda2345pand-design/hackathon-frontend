@@ -66,7 +66,7 @@ describe('HomePage', () => {
     mockHome([])
     renderPage(<HomePage />)
 
-    expect(screen.getByRole('heading', { level: 1, name: /人とのやり取り、\s*ぜんぶ AI に。/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: /値段の交渉は、\s*AI どうしで。/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '🔴 AI ライブ競りに参加・開催' })).toHaveAttribute('href', '/live/new')
     expect(screen.getByRole('link', { name: 'AI 交渉を今すぐ見る(ログイン不要)' })).toHaveAttribute(
       'href',

@@ -31,7 +31,7 @@ describe('AiClerkPanel', () => {
     renderPanel()
 
     expect(screen.getByRole('heading', { name: 'AI 専属店員に聞く' })).toBeInTheDocument()
-    expect(screen.getByText('出品者へのコメント不要・即レス')).toBeInTheDocument()
+    expect(screen.getByText('出品者へのコメント不要・その場で回答')).toBeInTheDocument()
     expect(calls).toHaveLength(0)
   })
 

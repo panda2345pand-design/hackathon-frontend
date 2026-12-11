@@ -37,7 +37,8 @@ describe('LiveAuctionJoinPage(スマホの参加画面)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'ワイヤレスイヤホン' })).toBeInTheDocument()
     expect(screen.getByText(/ノイキャン付きでこの値段/)).toBeInTheDocument()
-    expect(screen.getByText(/上限は誰にも見えません。勝ったら2番目の人の上限で買えるので/)).toBeInTheDocument()
+    // 降りた人の上限は、降りた値段として大画面に出る。約束は「勝った人の上限は見えない」まで
+    expect(screen.getByText(/勝った人の上限は誰にも見えません。降りた人は、降りた値段が大画面に出ます/)).toBeInTheDocument()
     expect(screen.getByLabelText(/上限金額/)).toHaveAttribute('inputmode', 'numeric')
 
     const user = userEvent.setup()
@@ -131,7 +132,7 @@ describe('LiveAuctionJoinPage(スマホの参加画面)', () => {
     expect(screen.getByText('あなたが ¥6,300 で落札しました')).toBeInTheDocument()
   })
 
-  it('降りたときは、降りた値段と「支払っていません」を出す', async () => {
+  it('降りたときは、降りた値段と「お支払いはありません」を出す', async () => {
     window.localStorage.setItem(TOKEN_KEY, 'tok-abc')
     mockFetch({
       'GET /auctions/123456': () => jsonResponse(200, closedRoom(60_000)),
@@ -141,7 +142,7 @@ describe('LiveAuctionJoinPage(スマホの参加画面)', () => {
     renderPage(<App />, '/live/123456', signedOut)
 
     expect(await screen.findByText('¥5,800 で降りました。')).toBeInTheDocument()
-    expect(screen.getByText('あなたは支払っていません')).toBeInTheDocument()
+    expect(screen.getByText('お支払いはありません')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

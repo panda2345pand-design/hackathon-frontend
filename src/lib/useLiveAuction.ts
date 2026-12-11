@@ -18,20 +18,30 @@ export function useLiveAuction(code: string) {
   const [error, setError] = useState<unknown>(null)
   const [offsetMs, setOffsetMs] = useState(0)
   const [visible, setVisible] = useState(pageVisible)
+  const [failures, setFailures] = useState(0)
   const inFlight = useRef(false)
+  const settled = useRef(false)
 
   const accept = useCallback((next: AuctionRoom) => {
+    // 決着(closed)を受けたあとに、先に出ていた読み直しの古い応答(open / closing)が遅れて届いても捨てる。
+    // 捨てないと、3・2・1 の途中で一瞬「締めの表示」に戻る
+    if (settled.current && next.status !== 'closed') return
+    if (next.status === 'closed') settled.current = true
     const server = parseServerMs(next.server_now)
     if (server !== null) setOffsetMs(server - Date.now())
     setRoom(next)
     setError(null)
+    setFailures(0)
   }, [])
 
   const reload = useCallback((): Promise<void> => {
     if (inFlight.current) return Promise.resolve()
     inFlight.current = true
     return getAuction(code)
-      .then(accept, (e: unknown) => setError(e))
+      .then(accept, (e: unknown) => {
+        setError(e)
+        setFailures((n) => n + 1)
+      })
       .finally(() => {
         inFlight.current = false
       })
@@ -44,6 +54,7 @@ export function useLiveAuction(code: string) {
   }, [])
 
   useEffect(() => {
+    settled.current = false
     void reload()
   }, [reload])
 
@@ -54,8 +65,16 @@ export function useLiveAuction(code: string) {
     return () => window.clearInterval(id)
   }, [visible, status, reload])
 
-  return { room, error, offsetMs, reload, accept }
+  // 部屋を一度読めたあとで、続けて読めなかったら「つながりにくい」と出す(読み直しは止めずに続ける)
+  const unstable = room !== null && failures >= UNSTABLE_AFTER_FAILURES
+
+  return { room, error, offsetMs, reload, accept, unstable }
 }
+
+/** 何回続けて読めなかったら「つながりにくくなっています」を出すか(0.8 秒ごとなので約 2.4 秒) */
+export const UNSTABLE_AFTER_FAILURES = 3
+
+export const UNSTABLE_MESSAGE = 'つながりにくくなっています。自動で読み直しています…'
 
 /**
  * 部屋の状態から「サーバーのいまの時刻」と「競りの再生の場面」を出す。
@@ -82,4 +101,14 @@ export function secondsLeft(room: AuctionRoom | null, serverNow: number): number
   const closes = parseServerMs(room?.entry_closes_at)
   if (closes === null) return 0
   return Math.max(0, Math.ceil((closes - serverNow) / 1000))
+}
+
+/**
+ * いま参加を受け付けているか。締切時刻(サーバーの時計)を過ぎたら、サーバーの返事を待たずに false にする。
+ * 締め(全員分の実況を Gemini に 1 回で書かせる)は最大 10 秒かかり、締めを頼んだ端末はそのあいだ読み直さない。
+ * status だけを見ると「締切まで 0:00」のまま止まって見えるので、締切を過ぎたらすぐ締めの表示に切り替える。
+ * 再生は closed_at(サーバーが締めを終えた時刻)から数えるので、ここを早めても大画面とスマホの場面はずれない。
+ */
+export function acceptingEntries(room: AuctionRoom | null, serverNow: number): boolean {
+  return room?.status === 'open' && secondsLeft(room, serverNow) > 0
 }

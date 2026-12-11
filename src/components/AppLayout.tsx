@@ -10,7 +10,7 @@ import '../styles/hero-refresh.css'
 
 const NAV = [
   { to: '/', label: 'さがす', end: true, live: false },
-  // AI ライブ競り(60 秒で AI 代理人が競り合う)。赤い点で「いまやっている」感じを出す
+  // AI ライブ競り(受付 60〜120 秒、締切のあと AI 代理人が競り合う)。赤い点で「いまやっている」感じを出す
   { to: '/live/new', label: 'ライブ競り', end: false, live: true },
   { to: '/sell', label: '出品する', end: false, live: false },
   { to: '/me', label: 'マイページ', end: false, live: false },

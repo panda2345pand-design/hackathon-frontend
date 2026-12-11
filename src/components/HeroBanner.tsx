@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 
 /**
- * トップのファーストビュー。開いた瞬間に「人とのやり取りを AI に任せるフリマ」だと伝える。
+ * トップのファーストビュー。開いた瞬間に「気まずい値段の交渉を AI に任せるフリマ」だと伝える。
+ * 言い過ぎない:AI に任せるのは値段の交渉と商品の質問だけ(ふつうの価格交渉・購入後のやり取りは人のまま)。
  * 主のボタンは AI ライブ競り、副のボタンはログインなしで見られる AI 交渉の自動再生。
  */
 export function HeroBanner() {
@@ -13,12 +14,12 @@ export function HeroBanner() {
           LIVE ・ 次世代 AI フリマ
         </p>
         <h1 className="hero__title" id="hero-title">
-          {/* 1 行ずつ折り返さない塊にする(「人とのや/り取り」のように語の途中で切れないように) */}
-          <span className="hero__line">人とのやり取り、</span>
-          <span className="hero__line">ぜんぶ AI に。</span>
+          {/* 1 行ずつ折り返さない塊にする(語の途中で切れないように) */}
+          <span className="hero__line">値段の交渉は、</span>
+          <span className="hero__line">AI どうしで。</span>
         </h1>
         <p className="hero__lead">
-          気まずいコメントも返信待ちもゼロ。AI 専属店員が売り込み、AI 代理人が公正な規則で交渉・ライブ競り。
+          気まずい値下げのお願いは AI どうしの交渉で、商品の質問は AI 専属店員がその場で。金額を決めるのは、公開した規則です。
         </p>
         <div className="hero__ctas">
           <Link to="/live/new" className="hero__cta hero__cta--primary">

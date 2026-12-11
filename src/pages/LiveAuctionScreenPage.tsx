@@ -1,11 +1,11 @@
 import { Loader } from '@mantine/core'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AgentCard, LiveBadge, LiveQrCode, RemainingTimer, ReplayView } from '../components/LiveAuctionParts'
-import { closeAuctionNow, joinUrl } from '../lib/auctionApi'
+import { AgentCard, ClosingPanel, ConnectionNotice, LiveBadge, LiveQrCode, RemainingTimer, ReplayView } from '../components/LiveAuctionParts'
+import { closeAuctionNow, countParticipants, DENSE_AGENTS_AFTER, joinUrl } from '../lib/auctionApi'
 import { errorMessage } from '../lib/errors'
 import { formatPrice } from '../lib/format'
-import { secondsLeft, useLiveAuction, useStageClock } from '../lib/useLiveAuction'
+import { acceptingEntries, secondsLeft, UNSTABLE_MESSAGE, useLiveAuction, useStageClock } from '../lib/useLiveAuction'
 
 /**
  * 会場のプロジェクターに映す大画面(1280×720 を基準)。ログインなしで開ける。
@@ -15,7 +15,7 @@ import { secondsLeft, useLiveAuction, useStageClock } from '../lib/useLiveAuctio
  */
 export function LiveAuctionScreenPage() {
   const { code = '' } = useParams()
-  const { room, error, offsetMs, accept } = useLiveAuction(code)
+  const { room, error, offsetMs, accept, unstable } = useLiveAuction(code)
   const { serverNow, frame } = useStageClock(room, offsetMs)
   const [closing, setClosing] = useState(false)
   const [closeError, setCloseError] = useState<string | null>(null)
@@ -42,7 +42,9 @@ export function LiveAuctionScreenPage() {
 
   const left = secondsLeft(room, serverNow)
   const url = joinUrl(room.join_code)
-  const isOpen = room.status === 'open'
+  const counts = countParticipants(room.participants)
+  // 締切を過ぎたら、または「今すぐ開始」を押したら、サーバーの返事を待たずに締めの表示へ
+  const isOpen = acceptingEntries(room, serverNow) && !closing
 
   const startNow = async () => {
     setClosing(true)
@@ -98,12 +100,13 @@ export function LiveAuctionScreenPage() {
           </button>
         ) : null}
         {/* 落札のあとは、受付中のボタンと同じ右上に置く。下に置くと 720px の大画面からはみ出す */}
-        {!isOpen && frame?.phase === 'done' ? (
+        {room.status === 'closed' && frame?.phase === 'done' ? (
           <Link className="la-btn" data-tone="ghost" to={`/live/new?${again.toString()}`}>
-            同じ条件でもう一度開催
+            同じ商品でもう一度開催
           </Link>
         ) : null}
       </header>
+      {unstable ? <ConnectionNotice message={UNSTABLE_MESSAGE} /> : null}
       {closeError ? (
         <p role="alert" className="la-gold" style={{ margin: 0 }}>
           {closeError}
@@ -119,7 +122,7 @@ export function LiveAuctionScreenPage() {
               <div className="la-muted" style={{ fontSize: 14 }}>
                 参加番号
               </div>
-              <div className="la-code" style={{ fontSize: 48 }} data-testid="join-code">
+              <div className="la-code" style={{ fontSize: 42 }} data-testid="join-code">
                 {room.join_code}
               </div>
               <div className="la-muted" style={{ fontSize: 14, wordBreak: 'break-all' }}>
@@ -129,39 +132,45 @@ export function LiveAuctionScreenPage() {
             {room.sales_pitch ? (
               <div className="la-pitch" style={{ textAlign: 'left' }}>
                 <div className="la-pitch-label">🎤 AI 専属店員の実演</div>
-                <p style={{ margin: '6px 0 0', fontSize: 16, lineHeight: 1.55 }}>{room.sales_pitch}</p>
+                <p className="la-screen-pitch-text" style={{ margin: '6px 0 0', fontSize: 15, lineHeight: 1.5 }}>
+                  {room.sales_pitch}
+                </p>
               </div>
             ) : null}
           </section>
 
           <section aria-label="参加した AI 代理人">
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 12 }}>
-              <span className="la-code" style={{ fontSize: 44, letterSpacing: 0 }}>
-                {room.participants.length}
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+              <span className="la-code" style={{ fontSize: 44, letterSpacing: 0 }} data-testid="people-count">
+                {counts.people}
               </span>
-              <span style={{ fontSize: 20, fontWeight: 700 }}>人の AI 代理人が席に着いています</span>
+              <span style={{ fontSize: 20, fontWeight: 700 }}>人が参加中</span>
+              {counts.bots > 0 ? (
+                <span className="la-muted" style={{ fontSize: 16 }}>
+                  (ほかに AI の練習相手 {counts.bots} 人)
+                </span>
+              ) : null}
             </div>
-            {room.participants.length === 0 ? (
-              <div className="la-card la-muted" style={{ fontSize: 18 }}>
+            {counts.people === 0 ? (
+              <div className="la-card la-muted" style={{ fontSize: 18, marginBottom: 12 }}>
                 最初の参加者を待っています…QR を読み取って、上限とキャラを入れるだけです。
               </div>
-            ) : (
-              <div className="la-agents">
-                {room.participants.map((p) => (
+            ) : null}
+            {room.participants.length > 0 ? (
+              // 新しく入った人が画面の外に出ないよう、新しい順に並べる
+              <div className="la-agents" data-dense={room.participants.length > DENSE_AGENTS_AFTER ? 'true' : 'false'}>
+                {[...room.participants].reverse().map((p) => (
                   <AgentCard key={p.bid_id} participant={p} />
                 ))}
               </div>
-            )}
+            ) : null}
             <p className="la-muted" style={{ marginTop: 14, fontSize: 15 }}>
-              上限はだれにも見えません。勝った人は「2番目の人の上限」で買えるので、正直に入れるのが一番得です。
+              勝った人の上限は誰にも見えません。降りた人は、降りた値段が大画面に出ます。勝った人は「2番目に高い上限」で買えるので、正直に入れるのが一番得です。
             </p>
           </section>
         </div>
-      ) : room.status === 'closing' || !room.result || !frame ? (
-        <section className="la-card" style={{ textAlign: 'center', padding: 48 }}>
-          <Loader color="teal" />
-          <div style={{ fontSize: 28, fontWeight: 800, marginTop: 16 }}>締切！AI 代理人が競りの準備をしています…</div>
-        </section>
+      ) : room.status !== 'closed' || !room.result || !frame ? (
+        <ClosingPanel participants={room.participants.length} />
       ) : (
         <>
           <ReplayView participants={room.participants} result={room.result} frame={frame} />

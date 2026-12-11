@@ -320,7 +320,7 @@ function ItemDetailView({ id }: { id: string }) {
                 <Alert variant="light" title="あなたが出品した商品です">
                   届いた価格交渉は、このページの下で承諾・見送りができます。
                 </Alert>
-                {/* 欲しい人が何人もいそうなら、AI 代理人どうしの 60 秒の競りで売る(競りの画面は /live/new) */}
+                {/* 欲しい人が何人もいそうなら、AI 代理人どうしの競りで売る(競りの画面は /live/new) */}
                 <Button
                   component={Link}
                   to={`/live/new?item_id=${encodeURIComponent(data.id)}&title=${encodeURIComponent(data.title)}&price=${data.price}`}
