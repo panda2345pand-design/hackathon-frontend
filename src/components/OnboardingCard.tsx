@@ -52,7 +52,8 @@ export function OnboardingCard({ negotiableItemId }: OnboardingCardProps) {
 
   const steps: Step[] = [
     !user
-      ? { title: '買い手として試す', note: 'ログインして、AI 同士の交渉へ', to: '/login', state: { from: '/' } }
+      ? // ログインなしで、試し台の見本を 1 タップで自動再生する(ブースでスマホを開いた人が、最初の数秒で AI 同士の交渉を見られるように)
+        { title: 'AI 交渉を今すぐ見る', note: 'ログイン不要・2つの AI のやりとりを再生', to: '/playground?autoplay=1' }
       : negotiableItemId
         ? { title: '買い手として試す', note: 'AI 同士の交渉ができる商品を開く', to: `/items/${negotiableItemId}` }
         : { title: '買い手として試す', note: '「AI 交渉可」の印がある商品を開く', to: '#item-list', onClick: scrollToList },

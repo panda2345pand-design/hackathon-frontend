@@ -677,6 +677,266 @@ body {
   }
 }
 
+/* ── 歩み寄りメーター(2つの AI が値段を詰める様子を 1 本の線で見せる) ──────── */
+
+/* 金額の文字は動く線の上に置かない。ピンだけを動かし、金額は下の段の左右に固定する(400px 幅で重ならないように) */
+.ng-meter {
+  background: #fff;
+  border-radius: var(--mantine-radius-md);
+  box-shadow: inset 0 0 0 1px var(--nego-line);
+  padding: 12px 14px;
+  transition:
+    background-color 280ms var(--m-ease),
+    box-shadow 280ms var(--m-ease);
+}
+
+.ng-meter--agreed {
+  background: var(--nego-tint);
+  box-shadow: inset 0 0 0 1px var(--nego-tint-line);
+}
+
+.ng-meter--nodeal {
+  background: var(--mantine-color-gray-0);
+}
+
+.ng-meter__head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.ng-meter__title {
+  color: var(--nego-ink);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ng-meter--agreed .ng-meter__title {
+  color: var(--nego-accent-text);
+}
+
+.ng-meter--nodeal .ng-meter__title {
+  color: var(--nego-muted);
+}
+
+.ng-meter__pill {
+  background: var(--nego-fill);
+  border-radius: 999px;
+  color: var(--nego-ink);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+
+.ng-meter--agreed .ng-meter__pill {
+  background: var(--nego-accent);
+  color: #fff;
+}
+
+.ng-meter--nodeal .ng-meter__pill {
+  color: var(--nego-muted);
+}
+
+/* 左右に 10px の余白を取り、ピン(半径 9px)が 0% でも 100% でも枠からはみ出さないようにする */
+.ng-meter__track {
+  padding-inline: 10px;
+}
+
+.ng-meter__stage {
+  height: 28px;
+  position: relative;
+  width: 100%;
+}
+
+.ng-meter__rail {
+  background: var(--nego-tonal);
+  border-radius: 999px;
+  height: 4px;
+  inset-inline: 0;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.ng-meter__gap {
+  background: rgb(2 118 93 / 0.28);
+  border-radius: 999px;
+  height: 6px;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  transition:
+    left 360ms var(--m-ease),
+    width 360ms var(--m-ease),
+    background-color 240ms var(--m-ease);
+}
+
+.ng-meter--nodeal .ng-meter__gap {
+  background: rgb(31 36 33 / 0.18);
+}
+
+.ng-meter__pin {
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgb(31 36 33 / 0.22);
+  height: 18px;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  transition:
+    left 360ms var(--m-ease),
+    opacity 200ms var(--m-ease);
+  width: 18px;
+}
+
+.ng-meter__pin--buyer {
+  background: var(--nego-accent);
+  z-index: 2;
+}
+
+.ng-meter__pin--seller {
+  background: var(--nego-ink);
+  z-index: 1;
+}
+
+/* 合意: 2 つのピンが 1 つになり、緑のリングが 1 回だけ広がる */
+.ng-meter__converged {
+  background: var(--nego-accent);
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgb(2 118 93 / 0.32);
+  height: 22px;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 22px;
+  z-index: 3;
+}
+
+.ng-meter__converged::after {
+  animation: nego-converge-ring 680ms ease-out 1 forwards;
+  border: 2px solid var(--nego-accent);
+  border-radius: 50%;
+  content: '';
+  inset: -4px;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.ng-meter__sides {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.ng-meter__side {
+  align-items: center;
+  color: var(--nego-ink);
+  display: inline-flex;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 500;
+  gap: 6px;
+  line-height: 1.4;
+}
+
+.ng-meter__side:last-child {
+  margin-left: auto;
+}
+
+.ng-meter__dot {
+  border-radius: 50%;
+  flex: none;
+  height: 8px;
+  width: 8px;
+}
+
+.ng-meter__dot--buyer {
+  background: var(--nego-accent);
+}
+
+.ng-meter__dot--seller {
+  background: var(--nego-ink);
+}
+
+/* 合意の山場: カードの軽いポップ + 外周に 1 回だけ広がる緑の光(.nego-bubble より後に書いて、こちらを効かせる)。
+   金額は 0 から数え上げない(一瞬でも違う金額に見えないように)。タイマーは使わず CSS だけで 1 回動く */
+.nego-deal-climax {
+  animation:
+    nego-deal-pop 420ms var(--m-ease) both,
+    nego-deal-glow 760ms ease-out both;
+}
+
+.nego-deal-climax .ng-deal__amt {
+  animation: nego-amt-pop 320ms var(--m-ease) 100ms both;
+  display: inline-block;
+}
+
+@keyframes nego-converge-ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+@keyframes nego-deal-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nego-deal-glow {
+  0% {
+    box-shadow:
+      inset 0 0 0 1px var(--nego-tint-line),
+      0 0 0 0 rgb(2 118 93 / 0.34);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1.5px var(--nego-accent),
+      0 0 0 8px rgb(2 118 93 / 0.14);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 1px var(--nego-tint-line),
+      0 0 0 14px rgb(2 118 93 / 0);
+  }
+}
+
+@keyframes nego-amt-pop {
+  0% {
+    transform: scale(0.94);
+  }
+  60% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 /* ── 写真を選ぶ枠 ─────────────────────────────────────────────────────────── */
 
 .image-drop {
@@ -740,6 +1000,18 @@ body {
   }
 
   .nego-bubble {
+    animation: none;
+  }
+
+  .ng-meter,
+  .ng-meter__gap,
+  .ng-meter__pin {
+    transition: none;
+  }
+
+  .nego-deal-climax,
+  .nego-deal-climax .ng-deal__amt,
+  .ng-meter__converged::after {
     animation: none;
   }
 }

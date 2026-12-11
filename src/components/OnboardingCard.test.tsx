@@ -18,10 +18,13 @@ describe('OnboardingCard', () => {
     expect(screen.getByRole('link', { name: /3\. AI のしくみ/ })).toHaveAttribute('href', '/about-ai')
   })
 
-  it('ログインしていなければ、① はログイン画面へ行く', () => {
+  it('ログインしていなければ、① はログインなしの試し台(自動再生)へ行く', () => {
     renderPage(<OnboardingCard negotiableItemId="i7" />, '/', { status: 'signedOut', user: null })
 
-    expect(screen.getByRole('link', { name: /1\. 買い手として試す/ })).toHaveAttribute('href', '/login')
+    expect(screen.getByRole('link', { name: /1\. AI 交渉を今すぐ見る:ログイン不要・2つの AI のやりとりを再生/ })).toHaveAttribute(
+      'href',
+      '/playground?autoplay=1',
+    )
   })
 
   it('閉じると消え、次に開いたときも出さない', async () => {

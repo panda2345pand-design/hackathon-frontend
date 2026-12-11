@@ -1,8 +1,10 @@
 import { Alert, Badge, Button, Group, NumberInput, Paper, SimpleGrid, Skeleton, Stack, Text, Title } from '@mantine/core'
 import { IconSparkles } from '@tabler/icons-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { previewNegotiation } from '../api'
 import { NegotiationAiInputs } from '../components/NegotiationAiInputs'
+import { NegotiationMeter } from '../components/NegotiationMeter'
 import { NegotiationTranscript } from '../components/NegotiationTranscript'
 import { errorMessage } from '../lib/errors'
 import { formatPrice, parseYen } from '../lib/format'
@@ -69,6 +71,12 @@ export function PlaygroundPage({ stepMs = 500 }: { stepMs?: number }) {
   const [tried, setTried] = useState<NegotiationPreviewInput | null>(null)
   const [visible, setVisible] = useState(0)
   const endRef = useRef<HTMLDivElement>(null)
+  /** 何回目の「試す」か。通信中に別の見本を押したら、前の応答は捨てる(古い結果で上書きしない) */
+  const reqIdRef = useRef(0)
+  /** ?autoplay=1(トップの案内から来た人)で、自動の再生を 1 回だけにする */
+  const autoplayedRef = useRef(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const shouldAutoplay = searchParams.get('autoplay') === '1'
 
   const total = result ? bubbleCount(result.rounds) : 0
   const playing = result !== null && visible < total
@@ -87,6 +95,7 @@ export function PlaygroundPage({ stepMs = 500 }: { stepMs?: number }) {
   const setField = (field: Field) => (value: number | string) => setValues((v) => ({ ...v, [field]: value }))
 
   const run = async (input: NegotiationPreviewInput) => {
+    const reqId = ++reqIdRef.current
     setErrors({})
     setFailure(null)
     setResult(null)
@@ -94,21 +103,42 @@ export function PlaygroundPage({ stepMs = 500 }: { stepMs?: number }) {
     setRunning(true)
     try {
       const res = await previewNegotiation(input)
+      if (reqId !== reqIdRef.current) return
       setTried(input)
       setResult(res)
       setVisible(prefersReducedMotion() ? bubbleCount(res.rounds) : Math.min(1, bubbleCount(res.rounds)))
     } catch (error) {
+      if (reqId !== reqIdRef.current) return
       setFailure(errorMessage(error))
     } finally {
-      setRunning(false)
+      if (reqId === reqIdRef.current) setRunning(false)
     }
   }
+
+  // トップの案内から ?autoplay=1 で来たら、見本の「合意する例」を 1 回だけ自動で流す。
+  // URL からは消しておく(再読み込み・戻るで、もう一度流れないように)
+  useEffect(() => {
+    if (!shouldAutoplay || autoplayedRef.current) return
+    autoplayedRef.current = true
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('autoplay')
+        return next
+      },
+      { replace: true },
+    )
+    void run(SAMPLES[0].values)
+    // run は描画ごとに作り直されるが、ここで流すのは最初の 1 回だけなので依存に入れない
+  }, [shouldAutoplay, setSearchParams])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const { input, errors: found } = validate(values)
     if (!input) {
-      // 前の結果を残すと、いま入れた(間違った)数字の結果に見えるので消す
+      // 前の結果を残すと、いま入れた(間違った)数字の結果に見えるので消す。通信中の応答も捨てる
+      reqIdRef.current++
+      setRunning(false)
       setErrors(found)
       setFailure(null)
       setResult(null)
@@ -218,6 +248,16 @@ export function PlaygroundPage({ stepMs = 500 }: { stepMs?: number }) {
             {formatPrice(tried.max_price)}
           </Text>
 
+          {/* 歩み寄りメーター: 吹き出しと同じ速さで、2 つの提示額が 1 本の線の上で近づく(やりとりの log の外に置く) */}
+          <NegotiationMeter
+            rounds={result.rounds}
+            listPrice={result.list_price}
+            visibleCount={visible}
+            outcome={result.outcome}
+            agreedPrice={result.agreed_price}
+            labels={{ buyer: '買い手側', seller: '売り手側' }}
+          />
+
           <NegotiationTranscript rounds={result.rounds} viewer="buyer" names={NAMES} visibleCount={visible} />
 
           {playing && (
@@ -229,7 +269,7 @@ export function PlaygroundPage({ stepMs = 500 }: { stepMs?: number }) {
           )}
 
           {!playing && agreed !== null && (
-            <div className="ng-deal nego-bubble" role="status">
+            <div className="ng-deal nego-bubble nego-deal-climax" role="status">
               <Group gap="sm" align="center">
                 <Badge size="lg" variant="light">
                   合意
@@ -288,6 +328,9 @@ export function PlaygroundPage({ stepMs = 500 }: { stepMs?: number }) {
                 定型文(試し台では Gemini を使いません)
               </Badge>
             </Group>
+            <Text size="xs" c="dimmed" mt={4}>
+              本物の Gemini のせりふは、ログイン後に商品ページの「AI に交渉を任せる」から試せます。
+            </Text>
             <NegotiationAiInputs inputs={result.ai_inputs} preview />
           </div>
           <div ref={endRef} />

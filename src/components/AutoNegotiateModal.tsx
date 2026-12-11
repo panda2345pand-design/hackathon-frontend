@@ -10,6 +10,7 @@ import type { AutoNegotiation, ItemDetail, PriceEstimate } from '../types'
 import { AiSourceBadge } from './AiSourceBadge'
 import { BuyerGainBar } from './BuyerGainBar'
 import { NegotiationAiInputs } from './NegotiationAiInputs'
+import { NegotiationMeter } from './NegotiationMeter'
 import { NegotiationTranscript } from './NegotiationTranscript'
 
 interface AutoNegotiateModalProps {
@@ -290,6 +291,16 @@ export function AutoNegotiateModal({
               </Text>
             )}
 
+            {/* 歩み寄りメーター: 吹き出しと同じ速さで、2 つの提示額が 1 本の線の上で近づく(やりとりの log の外に置く) */}
+            <NegotiationMeter
+              rounds={result.rounds}
+              listPrice={listPrice}
+              visibleCount={visible}
+              outcome={result.outcome}
+              agreedPrice={result.agreed_price}
+              labels={{ buyer: 'あなた側', seller: '出品者側' }}
+            />
+
             <NegotiationTranscript rounds={result.rounds} viewer="buyer" visibleCount={visible} />
 
             {playing && (
@@ -302,7 +313,7 @@ export function AutoNegotiateModal({
 
             {!playing && agreed !== null && (
               // ng-deal: 合意のカード(緑のうすい面 + 緑の細い枠)。ランディングの「合意」と同じ描き方
-              <div className="ng-deal nego-bubble" role="status">
+              <div className="ng-deal nego-bubble nego-deal-climax" role="status">
                 <Group gap="sm" align="center">
                   <Badge size="lg" variant="light">
                     合意

@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from '../App'
 import { jsonResponse, mockFetch, renderPage } from '../test/helpers'
@@ -33,6 +34,11 @@ const NO_DEAL: NegotiationPreview = {
 }
 
 const signedOut = { status: 'signedOut' as const, user: null }
+
+/** いまの URL の ?以降を画面に出す(自動再生のあと、URL から autoplay が消えたかを確かめる) */
+function SearchProbe() {
+  return <output data-testid="search">{useLocation().search}</output>
+}
 
 describe('PlaygroundPage(規則の試し台)', () => {
   it('ログインしていなくても開け、入力した 3 つの数字で試すと往復と合意額が出る', async () => {
@@ -129,5 +135,60 @@ describe('PlaygroundPage(規則の試し台)', () => {
 
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText('最低価格は出品価格以下にしてください')).toBeInTheDocument()
+  })
+
+  it('?autoplay=1 で開くと、見本の「合意する例」を 1 回だけ自動で流し、URL から autoplay を消す', async () => {
+    const { calls } = mockFetch({ 'POST /ai/negotiation-preview': () => jsonResponse(200, AGREED) })
+    renderPage(
+      <>
+        <PlaygroundPage stepMs={1} />
+        <SearchProbe />
+      </>,
+      '/playground?autoplay=1',
+      signedOut,
+    )
+
+    const results = await screen.findByRole('region', { name: '交渉の結果' })
+    const meter = within(results).getByRole('group', { name: '2つの AI の歩み寄り状況' })
+    // メーターは、やりとりの log の外に置く
+    expect(within(results).getByRole('log')).not.toContainElement(meter)
+    expect(await within(results).findByText('合意', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(within(meter).getByText('2つの AI が一致')).toBeInTheDocument()
+    expect(within(meter).getByText('一致 ¥4,300')).toBeInTheDocument()
+    expect(within(meter).getByText('買い手側 ¥4,300')).toBeInTheDocument()
+    expect(within(meter).getByText('売り手側 ¥4,300')).toBeInTheDocument()
+    // 合意の枠には、1 回だけ光る演出の印を付ける
+    expect(within(results).getByText('¥4,300', { selector: '.ng-deal__amt' }).closest('.ng-deal')).toHaveClass('nego-deal-climax')
+    // 定型文であることと、本物の Gemini をどこで試せるかを添える
+    expect(within(results).getByText(/本物の Gemini のせりふは、ログイン後に商品ページの「AI に交渉を任せる」から試せます/)).toBeInTheDocument()
+
+    const previews = calls.filter((c) => c.key === 'POST /ai/negotiation-preview')
+    expect(previews).toHaveLength(1)
+    expect(previews[0].body).toEqual({ list_price: 5000, min_price: 4000, max_price: 4500 })
+    expect(screen.getByTestId('search')).toHaveTextContent(/^$/)
+  })
+
+  it('自動で流したあとも、「不成立になる例」を押して手動で切り替えられる', async () => {
+    const { calls } = mockFetch({
+      'POST /ai/negotiation-preview': (init) =>
+        jsonResponse(200, (JSON.parse(String(init?.body)) as { max_price: number }).max_price === 3900 ? NO_DEAL : AGREED),
+    })
+    renderPage(<PlaygroundPage stepMs={1} />, '/playground?autoplay=1', signedOut)
+
+    const results = await screen.findByRole('region', { name: '交渉の結果' })
+    expect(await within(results).findByText('合意', {}, { timeout: 3000 })).toBeInTheDocument()
+
+    await userEvent.setup().click(screen.getByRole('button', { name: '不成立になる例' }))
+
+    expect(await screen.findByText('不成立', {}, { timeout: 3000 })).toBeInTheDocument()
+    const meter = screen.getByRole('group', { name: '2つの AI の歩み寄り状況' })
+    expect(within(meter).getByText('今回は折り合わず')).toBeInTheDocument()
+    expect(within(meter).getByText('差 ¥1,100')).toBeInTheDocument()
+    expect(screen.queryByText('合意')).not.toBeInTheDocument()
+    const previews = calls.filter((c) => c.key === 'POST /ai/negotiation-preview')
+    expect(previews.map((c) => c.body)).toEqual([
+      { list_price: 5000, min_price: 4000, max_price: 4500 },
+      { list_price: 5000, min_price: 4200, max_price: 3900 },
+    ])
   })
 })
