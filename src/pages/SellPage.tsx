@@ -12,12 +12,13 @@ import {
   Title,
 } from '@mantine/core'
 import { useForm } from '@mantine/form'
-import { IconBan, IconLock, IconSparkles } from '@tabler/icons-react'
+import { IconBan, IconLock, IconMessageCircleQuestion, IconSparkles } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError, aiDescribe, aiDescribeImage, aiPrice, createItem, getCategories } from '../api'
 import { AiSourceBadge } from '../components/AiSourceBadge'
 import { ImagePicker } from '../components/ImagePicker'
+import { StoryInterview } from '../components/StoryInterview'
 import { PriceEstimatePanel } from '../components/PriceEstimatePanel'
 import { notifyError, notifySuccess } from '../lib/errors'
 import { floorOptions } from '../lib/floorOptions'
@@ -100,6 +101,9 @@ export function SellPage() {
   const [describing, setDescribing] = useState(false)
   const [describeSource, setDescribeSource] = useState<AiSource | null>(null)
   const [previousDescription, setPreviousDescription] = useState<string | null>(null)
+  const [interviewOpen, setInterviewOpen] = useState(false)
+  /** インタビューの文を入れる前の説明(「インタビューの文を外す」で使う) */
+  const [beforeStory, setBeforeStory] = useState<string | null>(null)
   const [pricing, setPricing] = useState(false)
   const [estimate, setEstimate] = useState<PriceEstimate | null>(null)
   const [photo, setPhoto] = useState<UploadedImage | null>(null)
@@ -148,6 +152,26 @@ export function SellPage() {
     form.setFieldValue('description', previousDescription)
     setPreviousDescription(null)
     setDescribeSource(null)
+  }
+
+  /** AI インタビューを開く。商品名だけは要る(カテゴリ・状態は任意) */
+  const openInterview = () => {
+    if (form.validateField('title').hasError) return
+    setInterviewOpen(true)
+  }
+
+  /** 出品者が「説明文に入れる」を押したときだけ、説明を書きかえる */
+  const applyStory = (next: string) => {
+    setBeforeStory(form.getValues().description)
+    form.setFieldValue('description', next)
+    form.clearFieldError('description')
+    setInterviewOpen(false)
+  }
+
+  const undoStory = () => {
+    if (beforeStory === null) return
+    form.setFieldValue('description', beforeStory)
+    setBeforeStory(null)
   }
 
   /** scroll: 画面の上のほう(写真の欄)から呼んだとき、結果が見える位置まで動かす */
@@ -436,7 +460,32 @@ export function SellPage() {
                     元の文に戻す
                   </Button>
                 )}
+                <Button
+                  variant="light"
+                  size="xs"
+                  onClick={openInterview}
+                  leftSection={<IconMessageCircleQuestion size={14} aria-hidden />}
+                >
+                  インタビューに答えて説明を深める
+                </Button>
+                {beforeStory !== null && (
+                  <Button variant="subtle" color="gray" size="xs" onClick={undoStory}>
+                    インタビューの文を外す(元に戻す)
+                  </Button>
+                )}
               </Group>
+              <StoryInterview
+                opened={interviewOpen}
+                onClose={() => setInterviewOpen(false)}
+                item={{
+                  title: form.values.title,
+                  category: form.values.category,
+                  condition: form.values.condition,
+                  brand: form.values.brand,
+                }}
+                description={form.values.description}
+                onApply={applyStory}
+              />
             </div>
 
             <div ref={priceRef} style={{ scrollMarginTop: 80 }}>

@@ -1,0 +1,84 @@
+/* 出品の手伝い(AI インタビュー・写真でまとめて査定)だけの見た目。色はテーマの緑(nego)だけを使う */
+
+/* 文を押す・フォーカスすると、根拠にした答えの欄が光る */
+.assist-answer {
+  border-radius: var(--mantine-radius-md);
+  padding: 6px 8px;
+  margin: -6px -8px;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.assist-answer[data-highlight='true'] {
+  background-color: var(--mantine-color-nego-0);
+  box-shadow: 0 0 0 2px var(--mantine-color-nego-5);
+}
+
+.assist-sentence {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: var(--mantine-radius-md);
+  cursor: pointer;
+  outline: none;
+}
+
+.assist-sentence:hover,
+.assist-sentence:focus-visible,
+.assist-sentence[data-active='true'] {
+  border-color: var(--mantine-color-nego-5);
+  background-color: var(--mantine-color-nego-0);
+}
+
+.assist-preview {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.7;
+}
+
+/* 写真に番号の枠を重ねる。写真は元の縦横比のまま、SVG は写真と同じ大きさに引きのばす */
+.assist-photo {
+  position: relative;
+  line-height: 0;
+}
+
+.assist-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--mantine-radius-md);
+}
+
+.assist-photo svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.assist-item {
+  padding: 10px 12px;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: var(--mantine-radius-md);
+}
+
+.assist-item[data-off='true'] {
+  opacity: 0.6;
+}
+
+.assist-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: #02765d;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}

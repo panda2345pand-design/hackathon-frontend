@@ -483,3 +483,73 @@ describe('SellPage(写真)', () => {
     expect(screen.getByLabelText(/商品の説明/)).toHaveValue('')
   })
 })
+
+// 試験用(作業者が書いた)AI インタビューの返事
+const STORY_FALLBACK = {
+  sentences: [{ text: '入手のきっかけ:先輩から譲ってもらった', from: ['why'] }],
+  story: '・入手のきっかけ:先輩から譲ってもらった',
+  follow_up: null,
+  dropped: 0,
+  excluded_money: false,
+  excluded_contact: false,
+  source: 'fallback',
+}
+
+describe('SellPage(AI インタビュー)', () => {
+  it('商品名が空なら、商品名の欄にエラーを出してインタビューを開かない', async () => {
+    const user = userEvent.setup()
+    mockFetch({ 'GET /categories': () => jsonResponse(200, CATEGORIES) })
+    renderSell()
+
+    await screen.findByRole('option', { name: '家電' })
+    await user.click(screen.getByRole('button', { name: 'インタビューに答えて説明を深める' }))
+    expect(await screen.findByText('商品名を入力してください')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('承認するまで説明欄は変わらず、承認すると末尾に【出品者に聞きました】を足す。元にも戻せる。最低価格は送らない', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /ai/story': () => jsonResponse(200, STORY_FALLBACK),
+    })
+    renderSell()
+
+    await fillRequired(user)
+    await user.type(screen.getByLabelText(/商品の説明/), '自分で書いた説明')
+    await user.type(screen.getByLabelText(/^価格/), '3000')
+    await user.type(screen.getByLabelText(/AI 交渉の最低価格/), '2500')
+
+    // 一度目はキャンセル:説明欄は何も変わらない
+    await user.click(screen.getByRole('button', { name: 'インタビューに答えて説明を深める' }))
+    let dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('入手のきっかけ'), '先輩から譲ってもらった')
+    await user.click(within(dialog).getByRole('button', { name: '答えから文にする' }))
+    await within(dialog).findByTestId('story-preview')
+    expect(screen.getByLabelText(/商品の説明/)).toHaveValue('自分で書いた説明')
+    await user.click(within(dialog).getByRole('button', { name: 'キャンセル' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByLabelText(/商品の説明/)).toHaveValue('自分で書いた説明')
+
+    // 二度目は承認する
+    await user.click(screen.getByRole('button', { name: 'インタビューに答えて説明を深める' }))
+    dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('入手のきっかけ'), '先輩から譲ってもらった')
+    await user.click(within(dialog).getByRole('button', { name: '答えから文にする' }))
+    await within(dialog).findByTestId('story-preview')
+    await user.click(within(dialog).getByRole('button', { name: '説明文に入れる' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByLabelText(/商品の説明/)).toHaveValue(
+      '自分で書いた説明\n\n【出品者に聞きました】\n・入手のきっかけ:先輩から譲ってもらった',
+    )
+    for (const call of calls.filter((c) => c.key === 'POST /ai/story')) {
+      expect(call.body).not.toHaveProperty('min_price')
+      expect(JSON.stringify(call.body)).not.toContain('2500')
+    }
+
+    await user.click(screen.getByRole('button', { name: 'インタビューの文を外す(元に戻す)' }))
+    expect(screen.getByLabelText(/商品の説明/)).toHaveValue('自分で書いた説明')
+    expect(screen.queryByRole('button', { name: 'インタビューの文を外す(元に戻す)' })).not.toBeInTheDocument()
+  })
+})
