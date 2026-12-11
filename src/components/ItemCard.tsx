@@ -31,7 +31,14 @@ export function ItemCard({ item }: { item: ItemSummary }) {
           </Badge>
         )}
         {negotiable && (
-          <Badge size="sm" pos="absolute" top={8} left={8} leftSection={<IconSparkles size={12} aria-hidden />}>
+          <Badge
+            size="sm"
+            pos="absolute"
+            top={8}
+            left={8}
+            className="negotiable-badge"
+            leftSection={<IconSparkles size={12} aria-hidden />}
+          >
             AI 交渉可
           </Badge>
         )}

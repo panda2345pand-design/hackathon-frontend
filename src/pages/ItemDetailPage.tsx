@@ -15,11 +15,20 @@ import {
   Title,
 } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconArrowLeft, IconHeart, IconHeartFilled, IconMessageDollar, IconPhotoAi, IconSparkles } from '@tabler/icons-react'
+import {
+  IconArrowLeft,
+  IconBroadcast,
+  IconHeart,
+  IconHeartFilled,
+  IconMessageDollar,
+  IconPhotoAi,
+  IconSparkles,
+} from '@tabler/icons-react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, getItem, getPriceEstimate, getSimilarItems, likeItem, listMyOffers, listMyOrders, unlikeItem } from '../api'
 import { useAuth } from '../auth/context'
+import { AiClerkPanel } from '../components/AiClerkPanel'
 import { AutoNegotiateModal } from '../components/AutoNegotiateModal'
 import { EmptyState, ErrorState } from '../components/EmptyState'
 import { ItemCard, ItemCardSkeleton } from '../components/ItemCard'
@@ -307,9 +316,22 @@ function ItemDetailView({ id }: { id: string }) {
                 </Alert>
               )
             ) : isSeller ? (
-              <Alert variant="light" title="あなたが出品した商品です">
-                届いた価格交渉は、このページの下で承諾・見送りができます。
-              </Alert>
+              <Stack gap="sm">
+                <Alert variant="light" title="あなたが出品した商品です">
+                  届いた価格交渉は、このページの下で承諾・見送りができます。
+                </Alert>
+                {/* 欲しい人が何人もいそうなら、AI 代理人どうしの 60 秒の競りで売る(競りの画面は /live/new) */}
+                <Button
+                  component={Link}
+                  to={`/live/new?item_id=${encodeURIComponent(data.id)}&title=${encodeURIComponent(data.title)}&price=${data.price}`}
+                  size="md"
+                  fullWidth
+                  variant="light"
+                  leftSection={<IconBroadcast size={18} aria-hidden />}
+                >
+                  AI ライブ競りを開催する
+                </Button>
+              </Stack>
             ) : (
               <Stack gap="sm">
                 {agreedOffer && (
@@ -363,6 +385,9 @@ function ItemDetailView({ id }: { id: string }) {
           </Stack>
         </Grid.Col>
       </Grid>
+
+      {/* 出品者にコメントしなくても、AI 店員がその場で答える(ログイン不要)。売り切れの商品では出さない */}
+      {!sold && <AiClerkPanel itemId={data.id} itemTitle={data.title} />}
 
       <section aria-labelledby="description-heading">
         <Title order={2} size="h4" id="description-heading" mb="sm">

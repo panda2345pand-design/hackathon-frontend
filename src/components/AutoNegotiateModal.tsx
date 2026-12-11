@@ -1,12 +1,13 @@
-import { Alert, Badge, Button, Group, Modal, NumberInput, Skeleton, Stack, Text } from '@mantine/core'
-import { IconArrowsExchange, IconSparkles } from '@tabler/icons-react'
+import { Alert, Badge, Button, Chip, Group, Modal, NumberInput, Skeleton, Stack, Text } from '@mantine/core'
+import { IconArrowsExchange, IconScale, IconSparkles } from '@tabler/icons-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { ApiError, autoNegotiate } from '../api'
 import { errorMessage } from '../lib/errors'
 import { formatPrice, parseYen } from '../lib/format'
 import { prefersReducedMotion } from '../lib/motion'
 import { bubbleCount, defaultMaxPrice } from '../lib/negotiation'
-import type { AutoNegotiation, ItemDetail, PriceEstimate } from '../types'
+import { DEFAULT_PERSONA, PERSONAS, isPersona, personaInfo } from '../lib/personas'
+import type { AutoNegotiation, ItemDetail, NegotiationPersona, PriceEstimate } from '../types'
 import { AiSourceBadge } from './AiSourceBadge'
 import { BuyerGainBar } from './BuyerGainBar'
 import { NegotiationAiInputs } from './NegotiationAiInputs'
@@ -89,6 +90,16 @@ function Sides() {
   )
 }
 
+/** 交渉中・結果の画面の上に出す「いまのキャラ」の小さなバッジ */
+function PersonaBadge({ persona }: { persona: string | null | undefined }) {
+  const info = personaInfo(persona)
+  return (
+    <Badge variant="light" size="md" className="persona-badge" aria-label={`あなたの AI のキャラ:${info.label}`}>
+      {info.emoji} あなたの AI:{info.label}
+    </Badge>
+  )
+}
+
 /**
  * AI 同士の価格交渉(このアプリの目玉)。
  * ① 買い手が「出せる上限」を自分の AI に預ける → ② サーバーで 2 つの AI が最大 4 往復する
@@ -106,6 +117,8 @@ export function AutoNegotiateModal({
 }: AutoNegotiateModalProps) {
   const [maxInput, setMaxInput] = useState<number | string>(() => defaultMaxPrice(item.price))
   const [inputError, setInputError] = useState<string | null>(null)
+  /** 買い手 AI のキャラ。口調だけが変わる(金額の規則には渡さない) */
+  const [persona, setPersona] = useState<NegotiationPersona>(DEFAULT_PERSONA)
   const [running, setRunning] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [result, setResult] = useState<AutoNegotiation | null>(null)
@@ -158,7 +171,7 @@ export function AutoNegotiateModal({
     setFailure(null)
     setRunning(true)
     try {
-      const res = await autoNegotiate(item.id, maxPrice)
+      const res = await autoNegotiate(item.id, maxPrice, persona)
       setResult(res)
       // 動きを減らす設定の人には、最初から全部を見せる
       setVisible(prefersReducedMotion() ? bubbleCount(res.rounds) : Math.min(1, bubbleCount(res.rounds)))
@@ -242,6 +255,33 @@ export function AutoNegotiateModal({
                 )}
               </div>
 
+              <fieldset className="persona-picker">
+                <Text component="legend" size="sm" fw={500} mb={6}>
+                  あなたの AI のキャラ
+                </Text>
+                <Chip.Group
+                  multiple={false}
+                  value={persona}
+                  onChange={(value) => setPersona(isPersona(value) ? value : DEFAULT_PERSONA)}
+                >
+                  <div className="persona-picker__chips">
+                    {PERSONAS.map((p) => (
+                      <Chip key={p.id} value={p.id} variant="outline" radius="xl" size="sm">
+                        {p.emoji} {p.label}
+                      </Chip>
+                    ))}
+                  </div>
+                </Chip.Group>
+                <Text size="xs" c="dimmed" mt={6}>
+                  {personaInfo(persona).sample}
+                </Text>
+                {/* キャラで得や損が出ると思われないように、選ぶ場所のすぐ下に書く */}
+                <Text size="xs" fw={500} mt={8} className="persona-picker__fair">
+                  <IconScale size={14} aria-hidden />
+                  どのキャラを選んでも、金額は公開した規則が決めるので偏りません
+                </Text>
+              </fieldset>
+
               {failure && (
                 <Alert color="red" variant="light" role="alert" title={failure.title}>
                   {failure.body}
@@ -270,6 +310,9 @@ export function AutoNegotiateModal({
         {running && (
           // 結果が返るまで、吹き出しと同じ形の枠を出しておく(届いたときに画面が大きく動かないように)
           <Stack gap="sm" role="status" aria-label="2 つの AI が交渉しています">
+            <Group justify="center">
+              <PersonaBadge persona={persona} />
+            </Group>
             <Text size="sm" c="dimmed" ta="center">
               2 つの AI が交渉しています…
             </Text>
@@ -281,6 +324,8 @@ export function AutoNegotiateModal({
 
         {result && (
           <Stack gap="md">
+            {/* 応答に persona が無い(古いバックエンド)ときは、選んだキャラを出す */}
+            <PersonaBadge persona={result.persona ?? persona} />
             {typeof result.max_price === 'number' && (
               <Text size="xs" c="dimmed" className="price">
                 あなたの上限:{formatPrice(result.max_price)}

@@ -387,3 +387,40 @@ describe('ItemDetailPage(出品者)', () => {
     expect(calls.some((c) => c.key === 'GET /items/i1/negotiations')).toBe(false)
   })
 })
+
+describe('ItemDetailPage(AI 専属店員・ライブ競り)', () => {
+  it('販売中の商品には、ログインしていなくても AI 専属店員の欄を出す', async () => {
+    mockDetail(makeItem({ price: 6500 }))
+    renderDetail({ status: 'signedOut', user: null })
+
+    expect(await screen.findByRole('heading', { name: 'AI 専属店員に聞く' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /AI 店員の推しトークを見る/ })).toBeEnabled()
+  })
+
+  it('売り切れの商品には、AI 専属店員の欄を出さない', async () => {
+    mockDetail(makeItem({ status: 'sold' }))
+    renderDetail()
+
+    expect(await screen.findByText('この商品は売り切れました')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'AI 専属店員に聞く' })).not.toBeInTheDocument()
+  })
+
+  it('出品者が自分の販売中の商品を見ると、商品の情報つきでライブ競りの作成へ行くボタンを出す', async () => {
+    mockDetail(makeItem({ price: 6500, title: 'Switch ケース&充電器', seller: { id: 'alice', name: 'アリス' } }))
+    renderDetail()
+
+    const link = await screen.findByRole('link', { name: 'AI ライブ競りを開催する' })
+    expect(link).toHaveAttribute(
+      'href',
+      `/live/new?item_id=i1&title=${encodeURIComponent('Switch ケース&充電器')}&price=6500`,
+    )
+  })
+
+  it('買い手には、ライブ競りを開催するボタンを出さない', async () => {
+    mockDetail(makeItem({ price: 6500 }))
+    renderDetail()
+
+    expect(await screen.findByRole('button', { name: '購入する' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'AI ライブ競りを開催する' })).not.toBeInTheDocument()
+  })
+})

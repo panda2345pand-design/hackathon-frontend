@@ -61,4 +61,21 @@ describe('HomePage', () => {
     expect(sent).toContain('Electronics')
     expect(sent).not.toContain('家電・ゲーム')
   })
+
+  it('トップのヒーローに大見出しと 2 つの入口(ライブ競り・ログイン不要の AI 交渉)を出す', async () => {
+    mockHome([])
+    renderPage(<HomePage />)
+
+    expect(screen.getByRole('heading', { level: 1, name: /人とのやり取り、\s*ぜんぶ AI に。/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '🔴 AI ライブ競りに参加・開催' })).toHaveAttribute('href', '/live/new')
+    expect(screen.getByRole('link', { name: 'AI 交渉を今すぐ見る(ログイン不要)' })).toHaveAttribute(
+      'href',
+      '/playground?autoplay=1',
+    )
+    // ページの h1 はヒーローの 1 つだけ。「商品をさがす」は h2
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.getByRole('heading', { level: 2, name: '商品をさがす' })).toBeInTheDocument()
+    await screen.findByText('Nintendo Switch Case')
+  })
 })
+
