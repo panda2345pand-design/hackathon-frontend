@@ -25,7 +25,9 @@ export function HeroBanner() {
             🔴 AI ライブ競りに参加・開催
           </Link>
           <Link to="/playground?autoplay=1" className="hero__cta hero__cta--glass">
-            AI 交渉を今すぐ見る(ログイン不要)
+            <span>
+              AI 交渉を今すぐ見る<span className="hero__cta-note">(ログイン不要)</span>
+            </span>
           </Link>
         </div>
       </div>

@@ -149,6 +149,11 @@ body {
     background-color var(--m-out) var(--m-ease);
 }
 
+/* 「(ログイン不要)」は途中で折り返さず、折り返すならかっこの前で切る */
+.hero__cta-note {
+  white-space: nowrap;
+}
+
 .hero__cta--primary {
   background: #fff;
   box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.5);

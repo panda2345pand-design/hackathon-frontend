@@ -97,6 +97,12 @@ export function LiveAuctionScreenPage() {
             {closing ? '開始しています…' : '今すぐ競りを開始！'}
           </button>
         ) : null}
+        {/* 落札のあとは、受付中のボタンと同じ右上に置く。下に置くと 720px の大画面からはみ出す */}
+        {!isOpen && frame?.phase === 'done' ? (
+          <Link className="la-btn" data-tone="ghost" to={`/live/new?${again.toString()}`}>
+            同じ条件でもう一度開催
+          </Link>
+        ) : null}
       </header>
       {closeError ? (
         <p role="alert" className="la-gold" style={{ margin: 0 }}>
@@ -160,14 +166,9 @@ export function LiveAuctionScreenPage() {
         <>
           <ReplayView participants={room.participants} result={room.result} frame={frame} />
           {frame.phase === 'done' ? (
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <Link className="la-btn" data-tone="ghost" to={`/live/new?${again.toString()}`}>
-                同じ条件でもう一度開催
-              </Link>
-              <p className="la-muted" style={{ margin: 0, alignSelf: 'center' }}>
-                {room.result.rule_summary}
-              </p>
-            </div>
+            <p className="la-muted" style={{ margin: 0, textAlign: 'center' }}>
+              {room.result.rule_summary}
+            </p>
           ) : null}
         </>
       )}
