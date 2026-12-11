@@ -12,11 +12,12 @@ import {
   Title,
 } from '@mantine/core'
 import { useForm } from '@mantine/form'
-import { IconBan, IconLock, IconMessageCircleQuestion, IconSparkles } from '@tabler/icons-react'
+import { IconBan, IconLock, IconMessageCircleQuestion, IconPackages, IconSparkles } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError, aiDescribe, aiDescribeImage, aiPrice, createItem, getCategories } from '../api'
 import { AiSourceBadge } from '../components/AiSourceBadge'
+import { BundleAppraisal, type AppraisalDraft } from '../components/BundleAppraisal'
 import { ImagePicker } from '../components/ImagePicker'
 import { StoryInterview } from '../components/StoryInterview'
 import { PriceEstimatePanel } from '../components/PriceEstimatePanel'
@@ -61,6 +62,9 @@ interface PhotoFill {
   /** 入れる前の値(「元に戻す」で使う) */
   before: PhotoValues
 }
+
+/** 写真の査定から入れる項目(最低価格は入れない。出品者が自分で入れる) */
+type AppraisalValues = Pick<SellFormValues, 'title' | 'description' | 'category' | 'condition' | 'brand' | 'price'>
 
 /** AI に渡すのに必要な項目(商品名・カテゴリ・状態) */
 const AI_FIELDS = ['title', 'category', 'condition'] as const
@@ -109,6 +113,9 @@ export function SellPage() {
   const [photo, setPhoto] = useState<UploadedImage | null>(null)
   const [readingPhoto, setReadingPhoto] = useState(false)
   const [photoFill, setPhotoFill] = useState<PhotoFill | null>(null)
+  const [appraisalOpen, setAppraisalOpen] = useState(false)
+  /** 写真の査定から入れる前の値(「査定の内容を外す」で使う) */
+  const [beforeAppraisal, setBeforeAppraisal] = useState<AppraisalValues | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [prohibited, setProhibited] = useState<string | null>(null)
   const prohibitedRef = useRef<HTMLDivElement>(null)
@@ -242,6 +249,31 @@ export function SellPage() {
     setPhotoFill(null)
   }
 
+  /** 写真の査定の結果をフォームに入れる。null の項目は変えない。最低価格の欄は触らない */
+  const applyAppraisal = (draft: AppraisalDraft, isBundle: boolean) => {
+    const { title, description, category, condition, brand, price } = form.getValues()
+    // 続けて入れても、最初に入れる前の値に戻せるようにする
+    setBeforeAppraisal((prev) => prev ?? { title, description, category, condition, brand, price })
+    const set = (field: keyof AppraisalValues, value: string | number) => {
+      form.setFieldValue(field, value)
+      form.clearFieldError(field)
+    }
+    set('title', draft.title)
+    if (draft.description !== null) set('description', draft.description)
+    if (draft.category && options.data?.categories.includes(draft.category)) set('category', draft.category)
+    if (draft.condition && options.data?.conditions.includes(draft.condition)) set('condition', draft.condition)
+    set('brand', draft.brand)
+    if (draft.price !== null) set('price', draft.price)
+    setAppraisalOpen(false)
+    if (isBundle) notifySuccess('価格は規則で出した案です。自由に直せます', 'セットの内容を入れました')
+  }
+
+  const undoAppraisal = () => {
+    if (!beforeAppraisal) return
+    for (const [field, value] of Object.entries(beforeAppraisal)) form.setFieldValue(field, value)
+    setBeforeAppraisal(null)
+  }
+
   const changePhoto = (next: UploadedImage | null) => {
     setPhoto(next)
     // 別の写真になったら、前の写真の読み取り結果の表示は消す(入力した内容は残す)
@@ -352,7 +384,35 @@ export function SellPage() {
                 >
                   写真から入力する
                 </Button>
+                <Button
+                  variant="light"
+                  size="xs"
+                  onClick={() => setAppraisalOpen(true)}
+                  leftSection={<IconPackages size={14} aria-hidden />}
+                >
+                  写真 1 枚でまとめて査定
+                </Button>
               </ImagePicker>
+              {photo && (
+                <BundleAppraisal
+                  opened={appraisalOpen}
+                  onClose={() => setAppraisalOpen(false)}
+                  photo={photo}
+                  conditions={options.data?.conditions ?? []}
+                  onApplyBundle={(draft) => applyAppraisal(draft, true)}
+                  onApplyItem={(draft) => applyAppraisal(draft, false)}
+                />
+              )}
+              {beforeAppraisal && (
+                <Group gap="xs" mt="xs">
+                  <Text size="sm" c="dimmed">
+                    写真の査定から入力しました。実物と違うところは直してください。
+                  </Text>
+                  <Button variant="subtle" color="gray" size="xs" onClick={undoAppraisal}>
+                    査定の内容を外す(元に戻す)
+                  </Button>
+                </Group>
+              )}
               {photoFill && (
                 <Alert variant="light" color={photoFill.source === 'gemini' ? undefined : 'gray'} mt="xs" role="status" p="sm">
                   <Stack gap={6}>

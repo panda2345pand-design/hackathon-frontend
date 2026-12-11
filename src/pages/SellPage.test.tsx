@@ -553,3 +553,121 @@ describe('SellPage(AI インタビュー)', () => {
     expect(screen.queryByRole('button', { name: 'インタビューの文を外す(元に戻す)' })).not.toBeInTheDocument()
   })
 })
+
+// 試験用(作業者が書いた)まとめ査定の返事。カテゴリ・状態はこのテストの選択肢(CATEGORIES)の値を使う
+const APPRAISAL = {
+  available: true,
+  source: 'gemini',
+  reason: null,
+  items: [
+    {
+      index: 1,
+      title: 'ゲーム機',
+      title_en: 'game console',
+      category: '家電',
+      condition: '新品',
+      brand: 'Nintendo',
+      box: [100, 100, 500, 500],
+      estimate: { ...ESTIMATE, predicted_price: 6800, low: 4500, high: 9000 },
+    },
+    {
+      index: 2,
+      title: '攻略本',
+      title_en: 'guide book',
+      category: '本',
+      condition: '目立った傷なし',
+      brand: null,
+      box: [500, 500, 900, 900],
+      estimate: { ...ESTIMATE, predicted_price: 1200, low: 800, high: 1500 },
+    },
+  ],
+  excluded_count: 0,
+  bundle: {
+    count: 2,
+    sum: 8000,
+    discount_rate: 0.05,
+    price: 7600,
+    discount: 400,
+    rule_text: 'セット価格 = 単品の目安の合計 ×(1 − 割引率)。',
+    mixed_warning: true,
+    mixed_note: '値段の差が大きい品が混ざっています。高い品は単品で出すほうがよい場合があります。',
+  },
+  bundle_note: null,
+  data_note: '目安は、米国メルカリの 2023 年 5 月の取引で学習した独自の価格予測モデルの値を、1 ドル = 150 円で換算したものです。日本の相場ではありません。',
+}
+
+describe('SellPage(写真でまとめて査定)', () => {
+  it('写真が無いときは入口を出さない', async () => {
+    mockFetch({ 'GET /categories': () => jsonResponse(200, CATEGORIES) })
+    renderSell()
+
+    await screen.findByRole('option', { name: '家電' })
+    expect(screen.queryByRole('button', { name: '写真 1 枚でまとめて査定' })).not.toBeInTheDocument()
+  })
+
+  it('「セットで出品フォームに入れる」で題名・説明・価格が入り、最低価格の欄は空のまま。元にも戻せる', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /images': () => jsonResponse(201, UPLOADED),
+      'POST /ai/appraise-photo': () => jsonResponse(200, APPRAISAL),
+    })
+    renderSell()
+
+    await choosePhoto(user)
+    await user.type(screen.getByLabelText(/商品名/), '自分で書いた名前')
+    await user.type(screen.getByLabelText(/ブランド/), 'Sony')
+    await user.click(screen.getByRole('button', { name: '写真 1 枚でまとめて査定' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('ゲーム機')).toBeInTheDocument()
+    expect(calls.find((c) => c.key === 'POST /ai/appraise-photo')?.body).toEqual({ image_id: 'img1' })
+    // 押すまでフォームは何も変わらない
+    expect(screen.getByLabelText(/商品名/)).toHaveValue('自分で書いた名前')
+
+    await user.click(within(dialog).getByRole('button', { name: 'セットで出品フォームに入れる' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    expect(screen.getByLabelText(/商品名/)).toHaveValue('まとめ売り2点:ゲーム機・攻略本')
+    expect(screen.getByLabelText(/商品の説明/)).toHaveValue(
+      '1. ゲーム機(状態:新品)\n2. 攻略本(状態:目立った傷なし)\n\n写真から読み取った内容です。状態・付属品は実物を確かめて直してください。',
+    )
+    // カテゴリは同数なので番号の小さい品のもの、状態は並びでいちばん右(悪い)もの
+    expect(screen.getByLabelText(/カテゴリ/)).toHaveValue('家電')
+    expect(screen.getByLabelText(/状態/)).toHaveValue('目立った傷なし')
+    expect(screen.getByLabelText(/ブランド/)).toHaveValue('')
+    expect(screen.getByLabelText(/^価格/)).toHaveValue('¥7,600')
+    expect(screen.getByLabelText(/AI 交渉の最低価格/)).toHaveValue('')
+
+    await user.click(screen.getByRole('button', { name: '査定の内容を外す(元に戻す)' }))
+    expect(screen.getByLabelText(/商品名/)).toHaveValue('自分で書いた名前')
+    expect(screen.getByLabelText(/ブランド/)).toHaveValue('Sony')
+    expect(screen.getByLabelText(/商品の説明/)).toHaveValue('')
+    expect(screen.getByLabelText(/カテゴリ/)).toHaveValue('')
+    expect(screen.getByLabelText(/^価格/)).toHaveValue('')
+    expect(screen.queryByRole('button', { name: '査定の内容を外す(元に戻す)' })).not.toBeInTheDocument()
+  })
+
+  it('「この品だけ入れる」で、その品の名前・カテゴリ・状態・ブランド・目安の価格を入れる', async () => {
+    const user = userEvent.setup()
+    mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /images': () => jsonResponse(201, UPLOADED),
+      'POST /ai/appraise-photo': () => jsonResponse(200, APPRAISAL),
+    })
+    renderSell()
+
+    await choosePhoto(user)
+    await user.click(screen.getByRole('button', { name: '写真 1 枚でまとめて査定' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click((await within(dialog).findAllByRole('button', { name: 'この品だけ入れる' }))[0])
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    expect(screen.getByLabelText(/商品名/)).toHaveValue('ゲーム機')
+    expect(screen.getByLabelText(/カテゴリ/)).toHaveValue('家電')
+    expect(screen.getByLabelText(/状態/)).toHaveValue('新品')
+    expect(screen.getByLabelText(/ブランド/)).toHaveValue('Nintendo')
+    expect(screen.getByLabelText(/^価格/)).toHaveValue('¥6,800')
+    expect(screen.getByLabelText(/AI 交渉の最低価格/)).toHaveValue('')
+  })
+})
