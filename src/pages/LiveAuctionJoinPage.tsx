@@ -1,11 +1,16 @@
-import { Alert, Button, Loader, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Loader, NumberInput, Stack, Text, TextInput } from '@mantine/core'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
+import { ApiError } from '../api/client'
 import { useAuth } from '../auth/context'
 import { LiveBadge, RemainingTimer, ReplayView } from '../components/LiveAuctionParts'
 import {
   type AuctionPersona,
   type AuctionRoom,
+  CAP_MAX,
+  CAP_STEP,
+  CAP_STEP_MESSAGE,
+  ceilToStep,
   getMyAuctionResult,
   loadAuctionToken,
   type MyAuctionResult,
@@ -20,7 +25,6 @@ import { secondsLeft, useLiveAuction, useStageClock } from '../lib/useLiveAuctio
 
 const NICKNAME_MAX = 12
 const NOTE_MAX = 30
-const CAP_MAX = 9_999_999
 
 interface Seat {
   nickname: string
@@ -29,6 +33,14 @@ interface Seat {
 }
 
 type FormErrors = Partial<Record<'nickname' | 'cap' | 'note', string>>
+
+/** 上限の目安のボタン(どれも 100 円単位):開始価格・AI の相場・相場の 2 割増し */
+function capPresets(room: AuctionRoom): number[] {
+  const min = Math.max(CAP_STEP, ceilToStep(room.start_price))
+  const values = [min]
+  if (room.ai_market_price) values.push(ceilToStep(room.ai_market_price), ceilToStep(room.ai_market_price * 1.2))
+  return [...new Set(values.filter((v) => v >= min && v <= CAP_MAX))].sort((a, b) => a - b)
+}
 
 /** 入札フォーム。上限は送ったあとも本人の画面にだけ出す */
 function BidForm({
@@ -45,7 +57,7 @@ function BidForm({
   onCancel?: () => void
 }) {
   const [nickname, setNickname] = useState(initial?.nickname ?? '')
-  const [cap, setCap] = useState(initial?.cap ? String(initial.cap) : '')
+  const [cap, setCap] = useState<number | string>(initial?.cap ?? '')
   const [persona, setPersona] = useState<AuctionPersona>(initial?.persona ?? 'standard')
   const [note, setNote] = useState('')
   const [errors, setErrors] = useState<FormErrors>({})
@@ -59,8 +71,12 @@ function BidForm({
     if (!name) next.nickname = 'ニックネームを入力してください'
     else if ([...name].length > NICKNAME_MAX) next.nickname = `${NICKNAME_MAX}文字以内で入力してください`
     const capYen = parseYen(cap)
-    if (capYen === null) next.cap = '上限金額を 1 円以上の整数で入力してください'
-    else if (capYen < room.start_price) next.cap = `開始価格(${formatPrice(room.start_price)})以上で入力してください`
+    if (capYen === null) next.cap = '上限金額を入力してください'
+    else if (capYen % CAP_STEP !== 0) {
+      const lower = Math.floor(capYen / CAP_STEP) * CAP_STEP
+      const upper = lower + CAP_STEP
+      next.cap = `上限金額は 100 円単位で入力してください(例: ${lower > 0 ? `${formatPrice(lower)} か ` : ''}${formatPrice(upper)})`
+    } else if (capYen < room.start_price) next.cap = `開始価格(${formatPrice(room.start_price)})以上で入力してください`
     else if (capYen > CAP_MAX) next.cap = `${formatPrice(CAP_MAX)} 以下で入力してください`
     if ([...note.trim()].length > NOTE_MAX) next.note = `${NOTE_MAX}文字以内で入力してください`
     setErrors(next)
@@ -79,6 +95,7 @@ function BidForm({
       saveAuctionToken(room.join_code, placed.guest_token)
       onPlaced({ nickname: placed.nickname, persona: placed.persona, cap: placed.cap }, placed.guest_token)
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'invalid_cap') setErrors({ cap: CAP_STEP_MESSAGE })
       setFailure(errorMessage(e))
     } finally {
       setSending(false)
@@ -101,16 +118,33 @@ function BidForm({
           description={`${NICKNAME_MAX}文字まで。大画面に出ます`}
           size="md"
         />
-        <TextInput
-          label="上限金額(円)"
-          placeholder={`${room.start_price} 以上`}
-          inputMode="numeric"
-          value={cap}
-          onChange={(e) => setCap(e.currentTarget.value.replace(/[^\d]/g, ''))}
-          error={errors.cap}
-          leftSection="¥"
-          size="md"
-        />
+        <div>
+          <NumberInput
+            label="上限金額(円)"
+            description="100 円単位。矢印で 100 円ずつ変えられます"
+            placeholder={`${ceilToStep(room.start_price)} 以上`}
+            inputMode="numeric"
+            value={cap}
+            onChange={setCap}
+            step={CAP_STEP}
+            min={CAP_STEP}
+            max={CAP_MAX}
+            clampBehavior="none"
+            allowDecimal={false}
+            allowNegative={false}
+            thousandSeparator=","
+            error={errors.cap}
+            leftSection="¥"
+            size="md"
+          />
+          <Group gap={6} mt={8} aria-label="上限の目安から入れる">
+            {capPresets(room).map((v) => (
+              <Button key={v} type="button" size="compact-sm" variant="light" onClick={() => setCap(v)}>
+                {formatPrice(v)}
+              </Button>
+            ))}
+          </Group>
+        </div>
         <div>
           <Text size="sm" fw={600} mb={6} id="persona-label">
             代理人のキャラ

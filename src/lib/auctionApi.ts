@@ -214,8 +214,35 @@ async function auctionRequest<T>(path: string, options: AuctionRequestOptions = 
   } catch {
     payload = undefined
   }
-  if (!response.ok) throw toApiError(response.status, payload)
+  if (!response.ok) throw toAuctionError(response.status, payload)
   return payload as T
+}
+
+/** 上限の刻み(backend は 100 円単位の上限だけを受け付け、それ以外は 422) */
+export const CAP_STEP = 100
+/** 上限の最大(backend の cap の上限と同じ) */
+export const CAP_MAX = 9_999_900
+
+/** 100 円単位に切り上げる */
+export function ceilToStep(yen: number): number {
+  return Math.ceil(yen / CAP_STEP) * CAP_STEP
+}
+
+export const CAP_STEP_MESSAGE = '上限金額は 100 円単位(例: 5,000 円)で入力してください'
+
+/**
+ * エラー応答を ApiError にする。FastAPI の入力検証(detail が配列)で上限 cap が弾かれたときは、
+ * 「入力内容を確認してください」ではなく、何を直せばよいかが分かる日本語にする(code: invalid_cap)。
+ */
+function toAuctionError(status: number, payload: unknown): ApiError {
+  const detail = typeof payload === 'object' && payload !== null ? (payload as { detail?: unknown }).detail : undefined
+  if (status === 422 && Array.isArray(detail)) {
+    const capError = detail.some(
+      (d) => typeof d === 'object' && d !== null && Array.isArray((d as { loc?: unknown }).loc) && (d as { loc: unknown[] }).loc.includes('cap'),
+    )
+    if (capError) return new ApiError(422, 'invalid_cap', CAP_STEP_MESSAGE)
+  }
+  return toApiError(status, payload)
 }
 
 const room = (code: string) => `/auctions/${encodeURIComponent(code)}`

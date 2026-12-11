@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import App from '../App'
@@ -73,6 +73,39 @@ describe('LiveAuctionJoinPage(スマホの参加画面)', () => {
 
     expect(screen.getByText('開始価格(¥3,000)以上で入力してください')).toBeInTheDocument()
     expect(calls.some((c) => c.key === 'POST /auctions/123456/bids')).toBe(false)
+  })
+
+  it('上限が 100 円単位でないと送らずに欄の下で知らせる(backend は 100 円単位だけ受け付ける)', async () => {
+    const { calls } = mockFetch({ 'GET /auctions/123456': () => jsonResponse(200, makeRoom()) })
+    renderPage(<App />, '/live/123456', signedOut)
+
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(/ニックネーム/), 'ゆい')
+    await user.type(screen.getByLabelText(/上限金額/), '8050')
+    await user.click(screen.getByRole('button', { name: 'この上限で参加する' }))
+
+    expect(screen.getByText('上限金額は 100 円単位で入力してください(例: ¥8,000 か ¥8,100)')).toBeInTheDocument()
+    expect(calls.some((c) => c.key === 'POST /auctions/123456/bids')).toBe(false)
+  })
+
+  it('目安のボタンは 100 円単位で入り、それでも 422(上限の検証エラー)が返ったら日本語で知らせる', async () => {
+    const { calls } = mockFetch({
+      'GET /auctions/123456': () => jsonResponse(200, makeRoom({ start_price: 3050, ai_market_price: 5230 })),
+      'POST /auctions/123456/bids': () =>
+        jsonResponse(422, { detail: [{ loc: ['body', 'cap'], msg: 'Input should be a multiple of 100', type: 'multiple_of' }] }),
+    })
+    renderPage(<App />, '/live/123456', signedOut)
+
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(/ニックネーム/), 'ゆい')
+    const presets = within(screen.getByLabelText('上限の目安から入れる')).getAllByRole('button')
+    expect(presets.map((b) => b.textContent)).toEqual(['¥3,100', '¥5,300', '¥6,300'])
+    await user.click(presets[1])
+    await user.click(screen.getByRole('button', { name: 'この上限で参加する' }))
+
+    expect(calls.find((c) => c.key === 'POST /auctions/123456/bids')?.body).toMatchObject({ cap: 5300 })
+    expect(await screen.findByRole('alert')).toHaveTextContent('上限金額は 100 円単位(例: 5,000 円)で入力してください')
+    expect(screen.getAllByText('上限金額は 100 円単位(例: 5,000 円)で入力してください')).toHaveLength(2)
   })
 
   it('落札したら、合言葉で自分の結果を読み、画面全体の祝福カードと購入ボタンを出す', async () => {
