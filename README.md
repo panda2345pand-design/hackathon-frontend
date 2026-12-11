@@ -129,6 +129,7 @@ npm run dev            # http://localhost:5173
 | `VITE_AUTH_MODE` | `dev` | 認証モード。`dev` か `firebase`。バックエンドの `AUTH_MODE` とそろえる |
 | `VITE_FIREBASE_API_KEY` ほか 5 つ | (空) | `firebase` モードのときだけ必要。`AUTH_DOMAIN` / `PROJECT_ID` / `STORAGE_BUCKET` / `MESSAGING_SENDER_ID` / `APP_ID` |
 | `VITE_DEMO_BUYER_EMAIL` / `VITE_DEMO_SELLER_EMAIL` / `VITE_DEMO_PASSWORD` | (空) | お試し用アカウント。3 つそろっているときだけ、ログイン画面にボタンを出す |
+| `VITE_AUCTION_MEMBER_MODE` | `false` | `true` のときだけ、ライブ競りの「本番購入モード」(落札額で購入へ進む)を選べる。既定は体験モードだけ。バックエンドの `AUCTION_MEMBER_MODE` とそろえる |
 
 - `.env` は git に入れない(`.gitignore` 済み)。項目の一覧は `.env.example`。
 - `.env.production` だけは git に入れている。本番ビルド用の値で、どれもブラウザに配られる前提のもの(お試し用アカウントは、だれでも使える共用アカウント)。

@@ -40,3 +40,13 @@ export const DEMO_ACCOUNTS: DemoAccount[] = DEMO_PASSWORD_VALUE
       },
     ].filter((a) => a.email)
   : []
+
+/**
+ * ライブ競りの「本番購入モード」(落札額で購入へ進む)を出すか。既定は出さない(体験モードだけ)。
+ * 本番購入モードは、落札額が出品価格を超えると落札者だけ高く払い、競りの間にほかの人が出品価格で先に買える問題があるため、
+ * Demo Day では止める(backend も AUCTION_MEMBER_MODE=false の既定で member の部屋づくりを断る)。
+ * テストで切り替えられるよう、呼ぶたびに読む。
+ */
+export function auctionMemberModeEnabled(): boolean {
+  return import.meta.env.VITE_AUCTION_MEMBER_MODE === 'true'
+}

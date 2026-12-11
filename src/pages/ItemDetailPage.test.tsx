@@ -53,7 +53,10 @@ function mockDetail(item: ItemDetail, routes: Routes_ = {}) {
   })
 }
 
-afterEach(resetRealtimeToken)
+afterEach(() => {
+  resetRealtimeToken()
+  vi.unstubAllEnvs()
+})
 
 /** ヘッダーのベルの代わりに、WebSocket をつなぐ役 */
 function Realtime() {
@@ -405,15 +408,36 @@ describe('ItemDetailPage(AI 専属店員・ライブ競り)', () => {
     expect(screen.queryByRole('heading', { name: 'AI 専属店員に聞く' })).not.toBeInTheDocument()
   })
 
-  it('出品者が自分の販売中の商品を見ると、商品の情報つきでライブ競りの作成へ行くボタンを出す', async () => {
-    mockDetail(makeItem({ price: 6500, title: 'Switch ケース&充電器', seller: { id: 'alice', name: 'アリス' } }))
+  it('出品者が自分の販売中の商品を見ると、商品名・写真・価格つきで、体験モードのライブ競りの作成へ行くボタンを出す', async () => {
+    mockDetail(
+      makeItem({
+        price: 6500,
+        title: 'Switch ケース&充電器',
+        image_url: 'https://api.example/images/p1',
+        seller: { id: 'alice', name: 'アリス' },
+      }),
+    )
     renderDetail()
 
     const link = await screen.findByRole('link', { name: 'AI ライブ競りを開催する' })
-    expect(link).toHaveAttribute(
-      'href',
-      `/live/new?item_id=i1&title=${encodeURIComponent('Switch ケース&充電器')}&price=6500`,
-    )
+    const url = new URL(link.getAttribute('href') ?? '', 'http://localhost')
+    expect(url.pathname).toBe('/live/new')
+    // 本番購入モード(商品とつなぐ item_id)は、ふだんは出さない
+    expect(url.searchParams.has('item_id')).toBe(false)
+    expect(url.searchParams.get('title')).toBe('Switch ケース&充電器')
+    expect(url.searchParams.get('price')).toBe('6500')
+    expect(url.searchParams.get('image_url')).toBe('https://api.example/images/p1')
+  })
+
+  it('VITE_AUCTION_MEMBER_MODE=true のときだけ、ライブ競りの作成へ商品の ID も渡す(本番購入モードで開ける)', async () => {
+    vi.stubEnv('VITE_AUCTION_MEMBER_MODE', 'true')
+    mockDetail(makeItem({ price: 6500, title: 'Switch ケース', seller: { id: 'alice', name: 'アリス' } }))
+    renderDetail()
+
+    const link = await screen.findByRole('link', { name: 'AI ライブ競りを開催する' })
+    const url = new URL(link.getAttribute('href') ?? '', 'http://localhost')
+    expect(url.searchParams.get('item_id')).toBe('i1')
+    expect(url.searchParams.has('image_url')).toBe(false)
   })
 
   it('買い手には、ライブ競りを開催するボタンを出さない', async () => {

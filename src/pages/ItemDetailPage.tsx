@@ -38,14 +38,29 @@ import { OffersPanel } from '../components/OffersPanel'
 import { PriceEstimatePanel } from '../components/PriceEstimatePanel'
 import { PurchaseModal } from '../components/PurchaseModal'
 import { SellerNegotiationPanel } from '../components/SellerNegotiationPanel'
+import { auctionMemberModeEnabled } from '../config'
 import { notifyError, notifySuccess } from '../lib/errors'
 import { formatDate, formatPrice } from '../lib/format'
 import { categoryLabel, clusterLabel, conditionLabel } from '../lib/labels'
 import { concernsItem, useRealtimeEvent } from '../lib/realtime'
 import { useApi } from '../lib/useApi'
-import type { Offer, Order } from '../types'
+import type { ItemDetail, Offer, Order } from '../types'
 
 const SIMILAR_CARD_WIDTH = 184
+
+/**
+ * 商品ページからライブ競りの作成へ行くリンク。商品名・写真・価格を引き継ぐ。
+ * 商品とつなぐ(item_id、本番購入モードで落札額のまま購入へ進む)のは、本番購入モードを出す設定のときだけ。
+ * ふだん(Demo Day)は体験モードで開く
+ */
+function liveAuctionLink(item: Pick<ItemDetail, 'id' | 'title' | 'price' | 'image_url'>): string {
+  const params = new URLSearchParams()
+  if (auctionMemberModeEnabled()) params.set('item_id', item.id)
+  params.set('title', item.title)
+  params.set('price', String(item.price))
+  if (item.image_url) params.set('image_url', item.image_url)
+  return `/live/new?${params.toString()}`
+}
 
 function DetailSkeleton() {
   return (
@@ -323,7 +338,7 @@ function ItemDetailView({ id }: { id: string }) {
                 {/* 欲しい人が何人もいそうなら、AI 代理人どうしの競りで売る(競りの画面は /live/new) */}
                 <Button
                   component={Link}
-                  to={`/live/new?item_id=${encodeURIComponent(data.id)}&title=${encodeURIComponent(data.title)}&price=${data.price}`}
+                  to={liveAuctionLink(data)}
                   size="md"
                   fullWidth
                   variant="light"
