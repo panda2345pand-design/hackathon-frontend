@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { notifications } from '@mantine/notifications'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { jsonResponse, mockFetch, renderPage } from '../test/helpers'
 import type { DescribeImageResponse, PriceEstimate } from '../types'
 import { SellPage } from './SellPage'
@@ -496,6 +497,48 @@ const STORY_FALLBACK = {
 }
 
 describe('SellPage(AI インタビュー)', () => {
+  it('Esc では閉じず、閉じて開き直しても答えは残る', async () => {
+    const user = userEvent.setup()
+    mockFetch({ 'GET /categories': () => jsonResponse(200, CATEGORIES) })
+    renderSell()
+
+    await fillRequired(user)
+    await user.click(screen.getByRole('button', { name: 'インタビューに答えて説明を深める' }))
+    let dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('入手のきっかけ'), '先輩から譲ってもらった')
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'キャンセル' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'インタビューに答えて説明を深める' }))
+    dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('入手のきっかけ')).toHaveValue('先輩から譲ってもらった')
+  })
+
+  it('「インタビューの文を外す」は入れたかたまりだけを外し、あとで書き足した分は残す', async () => {
+    const user = userEvent.setup()
+    mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /ai/story': () => jsonResponse(200, STORY_FALLBACK),
+    })
+    renderSell()
+
+    await fillRequired(user)
+    await user.type(screen.getByLabelText(/商品の説明/), '自分で書いた説明')
+    await user.click(screen.getByRole('button', { name: 'インタビューに答えて説明を深める' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('入手のきっかけ'), '先輩から譲ってもらった')
+    await user.click(within(dialog).getByRole('button', { name: '答えから文にする' }))
+    await within(dialog).findByTestId('story-preview')
+    await user.click(within(dialog).getByRole('button', { name: '説明文に入れる' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.type(screen.getByLabelText(/商品の説明/), '\n箱あり')
+    await user.click(screen.getByRole('button', { name: 'インタビューの文を外す(元に戻す)' }))
+    expect(screen.getByLabelText(/商品の説明/)).toHaveValue('自分で書いた説明\n箱あり')
+  })
+
   it('商品名が空なら、商品名の欄にエラーを出してインタビューを開かない', async () => {
     const user = userEvent.setup()
     mockFetch({ 'GET /categories': () => jsonResponse(200, CATEGORIES) })
@@ -597,6 +640,79 @@ const APPRAISAL = {
 }
 
 describe('SellPage(写真でまとめて査定)', () => {
+  // 入口は VITE_BUNDLE_APPRAISAL=true のときだけ出す。このまとまりのテストでは出す
+  beforeEach(() => {
+    vi.stubEnv('VITE_BUNDLE_APPRAISAL', 'true')
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  it('VITE_BUNDLE_APPRAISAL が true でなければ、写真があっても入口を出さない', async () => {
+    vi.stubEnv('VITE_BUNDLE_APPRAISAL', '')
+    const user = userEvent.setup()
+    mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /images': () => jsonResponse(201, UPLOADED),
+    })
+    renderSell()
+
+    await choosePhoto(user)
+    expect(screen.getByRole('button', { name: '写真から入力する' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '写真 1 枚でまとめて査定' })).not.toBeInTheDocument()
+  })
+
+  it('セット価格が無い(目安の無い品が混ざる)ときは、「規則で出した案」とは言わず、価格の欄も変えない', async () => {
+    const user = userEvent.setup()
+    const show = vi.spyOn(notifications, 'show')
+    const items = [APPRAISAL.items[0], { ...APPRAISAL.items[1], estimate: { ...ESTIMATE, available: false, predicted_price: null, low: null, high: null } }]
+    mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /images': () => jsonResponse(201, UPLOADED),
+      'POST /ai/appraise-photo': () =>
+        jsonResponse(200, { ...APPRAISAL, items, bundle: null, bundle_note: '目安が出ない品があるため、セット価格は出していません' }),
+    })
+    renderSell()
+
+    await choosePhoto(user)
+    await user.type(screen.getByLabelText(/^価格/), '5000')
+    await user.click(screen.getByRole('button', { name: '写真 1 枚でまとめて査定' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(await within(dialog).findByRole('button', { name: 'セットで出品フォームに入れる' }))
+
+    await waitFor(() => expect(show).toHaveBeenCalled())
+    const messages = show.mock.calls.map(([n]) => String(n.message))
+    expect(messages).toContain('セット価格は出ていません。価格はご自分で決めてください')
+    expect(messages.join()).not.toContain('規則で出した案')
+    expect(screen.getByLabelText(/^価格/)).toHaveValue('¥5,000')
+  })
+
+  it('窓を閉じて開き直しても、査定の結果は残り、もう一度は呼ばない', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /images': () => jsonResponse(201, UPLOADED),
+      'POST /ai/appraise-photo': () => jsonResponse(200, APPRAISAL),
+    })
+    renderSell()
+
+    await choosePhoto(user)
+    await user.click(screen.getByRole('button', { name: '写真 1 枚でまとめて査定' }))
+    let dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText('ゲーム機')
+    // Esc では閉じない
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await user.click(within(dialog).getAllByRole('button', { name: '閉じる' })[0])
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: '写真 1 枚でまとめて査定' }))
+    dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('ゲーム機')).toBeInTheDocument()
+    expect(calls.filter((c) => c.key === 'POST /ai/appraise-photo')).toHaveLength(1)
+  })
+
   it('写真が無いときは入口を出さない', async () => {
     mockFetch({ 'GET /categories': () => jsonResponse(200, CATEGORIES) })
     renderSell()

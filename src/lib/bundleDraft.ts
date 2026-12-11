@@ -8,14 +8,29 @@ export interface DraftItem {
   condition: string | null
 }
 
-export const TITLE_LIMIT = 100
+/** 出品フォームの商品名の欄と同じ上限(欄の maxLength) */
+export const TITLE_LIMIT = 80
 
 export const BUNDLE_NOTE = '写真から読み取った内容です。状態・付属品は実物を確かめて直してください。'
 
-/** 商品名:「まとめ売り3点:A・B・C」。100 字で切る */
+const length = (text: string) => Array.from(text).length
+
+/**
+ * 商品名:「まとめ売り3点:A・B・C」。80 字に入らないときは、入りきる品までにして「ほかN点」を付ける
+ * (名前の途中で切らない。1 品目も入らないときだけ、1 品目を切る)
+ */
 export function bundleTitle(items: DraftItem[]): string {
-  const title = `まとめ売り${items.length}点:${items.map((item) => item.title.trim()).join('・')}`
-  return Array.from(title).slice(0, TITLE_LIMIT).join('')
+  const prefix = `まとめ売り${items.length}点:`
+  const names = items.map((item) => item.title.trim())
+  const full = prefix + names.join('・')
+  if (length(full) <= TITLE_LIMIT) return full
+  for (let n = names.length - 1; n >= 1; n -= 1) {
+    const title = `${prefix}${names.slice(0, n).join('・')} ほか${names.length - n}点`
+    if (length(title) <= TITLE_LIMIT) return title
+  }
+  const suffix = names.length > 1 ? ` ほか${names.length - 1}点` : ''
+  const room = TITLE_LIMIT - length(prefix) - length(suffix)
+  return prefix + Array.from(names[0]).slice(0, Math.max(room, 0)).join('') + suffix
 }
 
 /** 説明:品の一覧(「1. 名前(状態:…)」の行)と、実物を確かめてもらう一文 */
