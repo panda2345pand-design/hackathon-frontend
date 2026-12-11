@@ -680,19 +680,38 @@ body {
 /* ── 歩み寄りメーター(2つの AI が値段を詰める様子を 1 本の線で見せる) ──────── */
 
 /* 金額の文字は動く線の上に置かない。ピンだけを動かし、金額は下の段の左右に固定する(400px 幅で重ならないように) */
+/* 再生中は吹き出しに合わせて下へ自動スクロールするので、メーターは上に張り付けて合意の瞬間まで見せ続ける。
+   背景は不透明のまま、後ろを流れる吹き出しと分かれるように下へ薄い影を付ける */
 .ng-meter {
   background: #fff;
   border-radius: var(--mantine-radius-md);
-  box-shadow: inset 0 0 0 1px var(--nego-line);
+  box-shadow:
+    inset 0 0 0 1px var(--nego-line),
+    0 4px 12px rgb(31 36 33 / 0.08);
   padding: 12px 14px;
+  position: sticky;
+  top: var(--ng-meter-top, 0px);
+  z-index: 6;
   transition:
     background-color 280ms var(--m-ease),
     box-shadow 280ms var(--m-ease);
 }
 
+/* 張り付く位置: ページ(試し台)では固定ヘッダーの真下、モーダルでは上に張り付く見出しの真下 */
+.mantine-AppShell-main {
+  --ng-meter-top: var(--app-shell-header-offset, 0px);
+}
+
+/* モーダルの見出しの高さ(余白 lg 20px × 2 + 見出しの行)。PC・400px とも実測 76px */
+.mantine-Modal-body {
+  --ng-meter-top: 76px;
+}
+
 .ng-meter--agreed {
   background: var(--nego-tint);
-  box-shadow: inset 0 0 0 1px var(--nego-tint-line);
+  box-shadow:
+    inset 0 0 0 1px var(--nego-tint-line),
+    0 4px 12px rgb(31 36 33 / 0.08);
 }
 
 .ng-meter--nodeal {
