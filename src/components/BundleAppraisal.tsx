@@ -374,6 +374,9 @@ export function BundleAppraisal({ opened, onClose, ...rest }: BundleAppraisalPro
       size="lg"
       keepMounted
       keepMountedMode="display-none"
+      // 開く動きを無くす。display: none のまま Mantine がフォーカスの行き先を探して見つけられず、
+      // キーボードの位置が窓の後ろに残るのを防ぐ
+      transitionProps={{ duration: 0 }}
       closeOnClickOutside={false}
       closeOnEscape={false}
       closeButtonProps={{ 'aria-label': '閉じる' }}
