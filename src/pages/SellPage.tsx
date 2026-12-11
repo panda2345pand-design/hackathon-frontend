@@ -16,6 +16,7 @@ import { IconBan, IconLock, IconMessageCircleQuestion, IconPackages, IconSparkle
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError, aiDescribe, aiDescribeImage, aiPrice, createItem, getCategories } from '../api'
+import { bundleAppraisalEnabled } from '../api/assist'
 import { AiSourceBadge } from '../components/AiSourceBadge'
 import { BundleAppraisal, type AppraisalDraft } from '../components/BundleAppraisal'
 import { ImagePicker } from '../components/ImagePicker'
@@ -106,8 +107,8 @@ export function SellPage() {
   const [describeSource, setDescribeSource] = useState<AiSource | null>(null)
   const [previousDescription, setPreviousDescription] = useState<string | null>(null)
   const [interviewOpen, setInterviewOpen] = useState(false)
-  /** インタビューの文を入れる前の説明(「インタビューの文を外す」で使う) */
-  const [beforeStory, setBeforeStory] = useState<string | null>(null)
+  /** インタビューの文を入れる前の説明と、入れたかたまり(「インタビューの文を外す」で使う) */
+  const [beforeStory, setBeforeStory] = useState<{ description: string; sections: string[] } | null>(null)
   const [pricing, setPricing] = useState(false)
   const [estimate, setEstimate] = useState<PriceEstimate | null>(null)
   const [photo, setPhoto] = useState<UploadedImage | null>(null)
@@ -120,6 +121,7 @@ export function SellPage() {
   const [prohibited, setProhibited] = useState<string | null>(null)
   const prohibitedRef = useRef<HTMLDivElement>(null)
   const priceRef = useRef<HTMLDivElement>(null)
+  const titleRef = useRef<HTMLInputElement>(null)
 
   // 出品禁止の理由が出たら、見える位置まで動かして読み上げ位置も合わせる
   useEffect(() => {
@@ -163,22 +165,42 @@ export function SellPage() {
 
   /** AI インタビューを開く。商品名だけは要る(カテゴリ・状態は任意) */
   const openInterview = () => {
-    if (form.validateField('title').hasError) return
+    if (form.validateField('title').hasError) {
+      // スマホでは商品名の欄が画面の外にあるので、エラーが見える位置まで動かす
+      titleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      titleRef.current?.focus({ preventScroll: true })
+      return
+    }
     setInterviewOpen(true)
   }
 
   /** 出品者が「説明文に入れる」を押したときだけ、説明を書きかえる */
-  const applyStory = (next: string) => {
-    setBeforeStory(form.getValues().description)
+  const applyStory = (next: string, section: string) => {
+    const current = form.getValues().description
+    setBeforeStory((prev) => ({ description: prev?.description ?? current, sections: [...(prev?.sections ?? []), section] }))
     form.setFieldValue('description', next)
     form.clearFieldError('description')
     setInterviewOpen(false)
   }
 
+  /** 入れた【出品者に聞きました】のかたまりだけを外す(あとで手で書き足した分は残す) */
   const undoStory = () => {
     if (beforeStory === null) return
-    form.setFieldValue('description', beforeStory)
+    let description = form.getValues().description
+    for (const section of beforeStory.sections) {
+      const at = description.lastIndexOf(section)
+      if (at < 0) {
+        // かたまりを手で書きかえていたら、入れる前の説明に戻す
+        description = beforeStory.description
+        break
+      }
+      const start = description.slice(0, at).endsWith('\n\n') ? at - 2 : at
+      description = description.slice(0, start) + description.slice(at + section.length)
+    }
+    form.setFieldValue('description', description)
     setBeforeStory(null)
+    // もう片方の「元に戻す」の控えは古くなるので捨てる
+    setBeforeAppraisal(null)
   }
 
   /** scroll: 画面の上のほう(写真の欄)から呼んだとき、結果が見える位置まで動かす */
@@ -265,13 +287,22 @@ export function SellPage() {
     set('brand', draft.brand)
     if (draft.price !== null) set('price', draft.price)
     setAppraisalOpen(false)
-    if (isBundle) notifySuccess('価格は規則で出した案です。自由に直せます', 'セットの内容を入れました')
+    if (isBundle) {
+      notifySuccess(
+        draft.price !== null
+          ? '価格は規則で出した案です。自由に直せます'
+          : 'セット価格は出ていません。価格はご自分で決めてください',
+        'セットの内容を入れました',
+      )
+    }
   }
 
   const undoAppraisal = () => {
     if (!beforeAppraisal) return
     for (const [field, value] of Object.entries(beforeAppraisal)) form.setFieldValue(field, value)
     setBeforeAppraisal(null)
+    // もう片方の「元に戻す」の控えは古くなるので捨てる
+    setBeforeStory(null)
   }
 
   const changePhoto = (next: UploadedImage | null) => {
@@ -384,16 +415,18 @@ export function SellPage() {
                 >
                   写真から入力する
                 </Button>
-                <Button
-                  variant="light"
-                  size="xs"
-                  onClick={() => setAppraisalOpen(true)}
-                  leftSection={<IconPackages size={14} aria-hidden />}
-                >
-                  写真 1 枚でまとめて査定
-                </Button>
+                {bundleAppraisalEnabled() && (
+                  <Button
+                    variant="light"
+                    size="xs"
+                    onClick={() => setAppraisalOpen(true)}
+                    leftSection={<IconPackages size={14} aria-hidden />}
+                  >
+                    写真 1 枚でまとめて査定
+                  </Button>
+                )}
               </ImagePicker>
-              {photo && (
+              {photo && bundleAppraisalEnabled() && (
                 <BundleAppraisal
                   opened={appraisalOpen}
                   onClose={() => setAppraisalOpen(false)}
@@ -466,6 +499,7 @@ export function SellPage() {
             </div>
 
             <TextInput
+              ref={titleRef}
               label="商品名"
               placeholder="例: ワイヤレスイヤホン ブラック"
               maxLength={80}

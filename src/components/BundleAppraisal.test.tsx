@@ -110,7 +110,7 @@ describe('BundleAppraisal', () => {
     expect(screen.getByTestId('appraisal-boxes').querySelectorAll('rect')[0]).toHaveAttribute('opacity', '1')
 
     await user.click(screen.getByRole('checkbox', { name: /2\. 革のストラップ/ }))
-    expect(await screen.findByText('2 点以上選ぶとセット価格を出します')).toBeInTheDocument()
+    expect(await screen.findByText('2点以上選ぶとセット価格を出します')).toBeInTheDocument()
     expect(calls.filter((c) => c.key === 'POST /ai/bundle-price')).toHaveLength(1)
     expect(screen.getByTestId('appraisal-boxes').querySelectorAll('rect')[1]).toHaveAttribute('opacity', '0.3')
     expect(screen.getByRole('button', { name: 'セットで出品フォームに入れる' })).toBeDisabled()
@@ -154,4 +154,34 @@ describe('BundleAppraisal', () => {
     expect(draft).not.toHaveProperty('min_price')
     expect(within(document.body).queryByText(/最低価格/)).not.toBeInTheDocument()
   })
+
+  it('no_items(品が見つからない)のときは、「AI 未接続」と言わず、外した数も出す', async () => {
+    mockFetch({
+      'POST /ai/appraise-photo': () =>
+        jsonResponse(200, { ...OK, available: false, source: 'fallback', reason: 'no_items', items: [], excluded_count: 2, bundle: null }),
+    })
+    renderAppraisal()
+
+    expect(await screen.findByText('写真から、出品できそうな品を見つけられませんでした。1品ずつ入力してください')).toBeInTheDocument()
+    expect(screen.getByText('出品できない品の可能性があるものを 2 点外しました')).toBeInTheDocument()
+    expect(screen.queryByText('AI 未接続(定型文)')).not.toBeInTheDocument()
+    expect(screen.queryByText(/AI 未接続/)).not.toBeInTheDocument()
+  })
+
+  it('査定に失敗したら理由を出し、「もう一度試す」で読み直す', async () => {
+    const user = userEvent.setup()
+    let n = 0
+    mockFetch({
+      'POST /ai/appraise-photo': () => {
+        n += 1
+        return n === 1 ? jsonResponse(500, {}) : jsonResponse(200, OK)
+      },
+    })
+    renderAppraisal()
+
+    expect(await screen.findByText('写真を査定できませんでした')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'もう一度試す' }))
+    expect(await screen.findByText('ニコン フィルムカメラ')).toBeInTheDocument()
+  })
 })
+

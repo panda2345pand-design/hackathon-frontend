@@ -98,3 +98,11 @@ export function aiAppraisePhoto(imageId: string): Promise<AppraisePhotoResponse>
 export function aiBundlePrice(prices: number[]): Promise<BundlePrice> {
   return request<BundlePrice>('/ai/bundle-price', { method: 'POST', body: { prices } })
 }
+
+/**
+ * 「写真 1 枚でまとめて査定」の入口を出すか。VITE_BUNDLE_APPRAISAL=true のときだけ出す(既定は出さない)。
+ * 本物の写真での確認が通るまで、デモの画面には出さないため。
+ */
+export function bundleAppraisalEnabled(): boolean {
+  return import.meta.env.VITE_BUNDLE_APPRAISAL === 'true'
+}

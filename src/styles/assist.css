@@ -38,16 +38,25 @@
   line-height: 1.7;
 }
 
-/* 写真に番号の枠を重ねる。写真は元の縦横比のまま、SVG は写真と同じ大きさに引きのばす */
+/* 写真に番号の枠を重ねる。写真は元の縦横比のまま、SVG は写真と同じ大きさに引きのばす。
+   縦長の写真でも結果が画面に入るよう、高さに上限を付けて中央に置く(枠は写真と同じ箱に重ねるので、箱ごと縮む) */
+.assist-photo-wrap {
+  display: flex;
+  justify-content: center;
+}
+
 .assist-photo {
   position: relative;
   line-height: 0;
+  max-width: 100%;
 }
 
 .assist-photo img {
   display: block;
-  width: 100%;
+  width: auto;
   height: auto;
+  max-width: 100%;
+  max-height: min(50vh, 420px);
   border-radius: var(--mantine-radius-md);
 }
 

@@ -32,7 +32,7 @@ interface BundleAppraisalProps {
   onApplyItem: (draft: AppraisalDraft) => void
 }
 
-const NEED_TWO = '2 点以上選ぶとセット価格を出します'
+const NEED_TWO = '2点以上選ぶとセット価格を出します'
 const NO_ESTIMATE = '目安が出ない品があるため、セット価格は出せません。価格はご自分で決めてください'
 
 const estimateOf = (item: AppraisedItem) => (item.estimate.available ? item.estimate.predicted_price : null)
@@ -41,44 +41,46 @@ const estimateOf = (item: AppraisedItem) => (item.estimate.available ? item.esti
 function PhotoBoxes({ url, items, checked }: { url: string; items: AppraisedItem[]; checked: Set<number> }) {
   const boxed = items.filter((item) => item.box !== null)
   return (
-    <div className="assist-photo">
-      <img src={url} alt="査定した写真" />
-      <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" data-testid="appraisal-boxes">
-        {boxed.map((item) => {
-          const [ymin, xmin, ymax, xmax] = item.box!
-          return (
-            <rect
-              key={item.index}
-              x={xmin}
-              y={ymin}
-              width={xmax - xmin}
-              height={ymax - ymin}
-              fill="none"
-              stroke="#02765D"
-              strokeWidth={3}
-              vectorEffect="non-scaling-stroke"
-              opacity={checked.has(item.index) ? 1 : 0.3}
-            />
-          )
-        })}
-      </svg>
-      {/* 番号の札は文字がゆがまないよう、SVG ではなく位置だけ合わせた HTML で出す */}
-      {boxed.map((item) => (
-        <span
-          key={item.index}
-          className="assist-number"
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            top: `${item.box![0] / 10}%`,
-            left: `${item.box![1] / 10}%`,
-            lineHeight: 1,
-            opacity: checked.has(item.index) ? 1 : 0.4,
-          }}
-        >
-          {item.index}
-        </span>
-      ))}
+    <div className="assist-photo-wrap">
+      <div className="assist-photo">
+        <img src={url} alt="査定した写真" />
+        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" data-testid="appraisal-boxes">
+          {boxed.map((item) => {
+            const [ymin, xmin, ymax, xmax] = item.box!
+            return (
+              <rect
+                key={item.index}
+                x={xmin}
+                y={ymin}
+                width={xmax - xmin}
+                height={ymax - ymin}
+                fill="none"
+                stroke="#02765D"
+                strokeWidth={3}
+                vectorEffect="non-scaling-stroke"
+                opacity={checked.has(item.index) ? 1 : 0.3}
+              />
+            )
+          })}
+        </svg>
+        {/* 番号の札は文字がゆがまないよう、SVG ではなく位置だけ合わせた HTML で出す */}
+        {boxed.map((item) => (
+          <span
+            key={item.index}
+            className="assist-number"
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              top: `${item.box![0] / 10}%`,
+              left: `${item.box![1] / 10}%`,
+              lineHeight: 1,
+              opacity: checked.has(item.index) ? 1 : 0.4,
+            }}
+          >
+            {item.index}
+          </span>
+        ))}
+      </div>
     </div>
   )
 }
@@ -111,6 +113,8 @@ function BundleSummary({ bundle }: { bundle: BundlePrice }) {
 function AppraisalBody({ onClose, photo, conditions, onApplyBundle, onApplyItem }: Omit<BundleAppraisalProps, 'opened'>) {
   const [result, setResult] = useState<AppraisePhotoResponse | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
+  // 「もう一度試す」で増やして、読み取りをやり直す
+  const [attempt, setAttempt] = useState(0)
   const [checked, setChecked] = useState<Set<number>>(new Set())
   const [bundle, setBundle] = useState<BundlePrice | null>(null)
   const [bundleMessage, setBundleMessage] = useState<string | null>(null)
@@ -134,7 +138,7 @@ function AppraisalBody({ onClose, photo, conditions, onApplyBundle, onApplyItem 
     return () => {
       alive = false
     }
-  }, [photo.id])
+  }, [photo.id, attempt])
 
   const selected = (result?.items ?? []).filter((item) => checked.has(item.index))
 
@@ -199,9 +203,17 @@ function AppraisalBody({ onClose, photo, conditions, onApplyBundle, onApplyItem 
         <Alert color="red" variant="light" role="alert" title="写真を査定できませんでした">
           {failed}
         </Alert>
-        <Group justify="flex-end">
+        <Group justify="flex-end" gap="xs">
           <Button variant="default" onClick={onClose}>
             閉じる
+          </Button>
+          <Button
+            onClick={() => {
+              setFailed(null)
+              setAttempt((n) => n + 1)
+            }}
+          >
+            もう一度試す
           </Button>
         </Group>
       </Stack>
@@ -220,12 +232,31 @@ function AppraisalBody({ onClose, photo, conditions, onApplyBundle, onApplyItem 
   }
 
   if (!result.available) {
+    // no_items は Gemini が答えたうえで品が無かった場合なので、「AI 未接続」とは言わない
+    const noItems = result.reason === 'no_items'
     return (
       <Stack gap="md">
-        <Group gap="xs">
-          <AiSourceBadge source="fallback" />
-        </Group>
-        <Text size="sm">写真から品を読み取れませんでした(AI 未接続、または時間切れ)。1 品ずつ入力してください</Text>
+        {noItems ? (
+          <Stack gap={4}>
+            <Text size="sm">写真から、出品できそうな品を見つけられませんでした。1品ずつ入力してください</Text>
+            {result.excluded_count > 0 && (
+              <Text size="sm" c="dimmed">
+                出品できない品の可能性があるものを {result.excluded_count} 点外しました
+              </Text>
+            )}
+          </Stack>
+        ) : (
+          <>
+            <Group gap="xs">
+              <AiSourceBadge source="fallback" />
+            </Group>
+            <Text size="sm">
+              {result.reason === 'no_answer'
+                ? '写真を時間内に読み取れませんでした。1品ずつ入力してください'
+                : '写真から品を読み取れませんでした(AI 未接続)。1品ずつ入力してください'}
+            </Text>
+          </>
+        )}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             閉じる
@@ -282,10 +313,12 @@ function AppraisalBody({ onClose, photo, conditions, onApplyBundle, onApplyItem 
                       ? `目安 ${formatPrice(price)}(よくある幅 ${formatPrice(item.estimate.low)}〜${formatPrice(item.estimate.high)})`
                       : '目安なし'}
                   </Text>
+                  <Group>
+                    <Button variant="light" size="compact-xs" onClick={() => applyItem(item)}>
+                      この品だけ入れる
+                    </Button>
+                  </Group>
                 </Stack>
-                <Button variant="subtle" size="compact-xs" onClick={() => applyItem(item)} style={{ flexShrink: 0 }}>
-                  この品だけ入れる
-                </Button>
               </Group>
             </div>
           )
@@ -329,9 +362,23 @@ function AppraisalBody({ onClose, photo, conditions, onApplyBundle, onApplyItem 
 
 /** 写真 1 枚に写った品をまとめて査定する。品は AI が見つけ、値段は予測モデル、セット価格は backend の規則が決める */
 export function BundleAppraisal({ opened, onClose, ...rest }: BundleAppraisalProps) {
+  // 一度開いた写真の結果は残す(閉じて開き直しても Gemini を呼び直さない)。写真が変われば読み直す。
+  // 外側を押す・Esc では閉じない
+  const [startedFor, setStartedFor] = useState<string | null>(null)
+  if (opened && startedFor !== rest.photo.id) setStartedFor(rest.photo.id)
   return (
-    <Modal opened={opened} onClose={onClose} title="写真 1 枚でまとめて査定" size="lg" closeButtonProps={{ 'aria-label': '閉じる' }}>
-      {opened && <AppraisalBody onClose={onClose} {...rest} />}
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title="写真 1 枚でまとめて査定"
+      size="lg"
+      keepMounted
+      keepMountedMode="display-none"
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      closeButtonProps={{ 'aria-label': '閉じる' }}
+    >
+      {startedFor === rest.photo.id && <AppraisalBody key={rest.photo.id} onClose={onClose} {...rest} />}
     </Modal>
   )
 }

@@ -15,10 +15,16 @@ describe('bundleTitle', () => {
     expect(bundleTitle([item(1, 'カメラ', null, null), item(2, ' 文庫本 ', null, null)])).toBe('まとめ売り2点:カメラ・文庫本')
   })
 
-  it('100 字で切る', () => {
-    const title = bundleTitle([item(1, 'あ'.repeat(80), null, null), item(2, 'い'.repeat(80), null, null)])
+  it('80 字に入らないときは、入りきる品までにして「ほかN点」を付ける(名前の途中で切らない)', () => {
+    const title = bundleTitle([item(1, 'あ'.repeat(30), null, null), item(2, 'い'.repeat(30), null, null), item(3, 'う'.repeat(30), null, null)])
+    expect(title).toBe(`まとめ売り3点:${'あ'.repeat(30)}・${'い'.repeat(30)} ほか1点`)
+    expect(title.length).toBeLessThanOrEqual(TITLE_LIMIT)
+  })
+
+  it('1 品目も入らないときだけ、1 品目を切る', () => {
+    const title = bundleTitle([item(1, 'あ'.repeat(100), null, null), item(2, 'い', null, null)])
     expect(title).toHaveLength(TITLE_LIMIT)
-    expect(title.startsWith('まとめ売り2点:あ')).toBe(true)
+    expect(title.endsWith('あ ほか1点')).toBe(true)
   })
 })
 

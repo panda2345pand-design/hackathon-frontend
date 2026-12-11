@@ -31,8 +31,8 @@ interface StoryInterviewProps {
   item: StoryItemInfo
   /** 今の「商品の説明」 */
   description: string
-  /** 出品者が「説明文に入れる」を押したときだけ呼ぶ。足したあとの説明全体を渡す */
-  onApply: (nextDescription: string) => void
+  /** 出品者が「説明文に入れる」を押したときだけ呼ぶ。足したあとの説明全体と、足したかたまりを渡す */
+  onApply: (nextDescription: string, section: string) => void
 }
 
 type Answers = Record<StoryQuestionId, string>
@@ -104,7 +104,11 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
       setTooLong(true)
       return
     }
-    onApply(next)
+    onApply(next, preview)
+    // 入れた文は見本から下げる(続けてもう一度入れて重ならないように)。答えは残す
+    setResult(null)
+    setSentences([])
+    setActive(null)
   }
 
   const answerField = (id: StoryQuestionId, label: string, question?: string) => (
@@ -132,7 +136,7 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
 
       {extraQuestion !== null && (
         <Stack gap={6}>
-          {answerField('extra', `AI からもう 1 問:${extraQuestion}`)}
+          {answerField('extra', `AI からもう1問:${extraQuestion}`)}
           {!extraSent && (
             <Group>
               <Button
@@ -150,7 +154,7 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
 
       <Group>
         <Button
-          onClick={() => generate(extraSent)}
+          onClick={() => generate(true)}
           disabled={!filled}
           loading={loading}
           leftSection={<IconSparkles size={16} aria-hidden />}
@@ -166,15 +170,22 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
 
       {result && (
         <Stack gap="sm" aria-label="AI がまとめた文" role="region">
-          <Group gap="xs">
-            <AiSourceBadge source={result.source} />
-            {result.source === 'fallback' && (
-              <Text size="sm" c="dimmed">
-                AI につながらなかったため、答えをそのまま並べました
-              </Text>
-            )}
-          </Group>
-          {result.dropped > 0 && (
+          {result.source === 'fallback' && result.dropped > 0 ? (
+            // Gemini は答えたが、答えに無い内容が入っていたので全部外した(AI 未接続ではない)
+            <Text size="sm" c="dimmed">
+              AI の文に答えに無い内容が入っていたため、AI の文は使わず、答えをそのまま並べました。答えを足して、もう一度まとめることもできます
+            </Text>
+          ) : (
+            <Group gap="xs">
+              <AiSourceBadge source={result.source} />
+              {result.source === 'fallback' && (
+                <Text size="sm" c="dimmed">
+                  AI につながらなかったため、答えをそのまま並べました
+                </Text>
+              )}
+            </Group>
+          )}
+          {result.source === 'gemini' && result.dropped > 0 && (
             <Text size="sm" c="dimmed">
               答えに無い内容を含んでいた文を {result.dropped} 件、自動で外しました
             </Text>
@@ -267,9 +278,22 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
 
 /** 決まった 4 問に答えると、AI が答えだけを使って紹介文にする。出品者が承認したときだけ説明欄に足す */
 export function StoryInterview({ opened, onClose, ...rest }: StoryInterviewProps) {
+  // 一度開いたら中身を残す(閉じても答えと結果が消えないように)。外側を押す・Esc では閉じない
+  const [started, setStarted] = useState(false)
+  if (opened && !started) setStarted(true)
   return (
-    <Modal opened={opened} onClose={onClose} title="インタビューに答えて説明を深める" size="lg" closeButtonProps={{ 'aria-label': '閉じる' }}>
-      {opened && <InterviewBody onClose={onClose} {...rest} />}
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title="インタビューに答えて説明を深める"
+      size="lg"
+      keepMounted
+      keepMountedMode="display-none"
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      closeButtonProps={{ 'aria-label': '閉じる' }}
+    >
+      {started && <InterviewBody onClose={onClose} {...rest} />}
     </Modal>
   )
 }

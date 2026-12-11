@@ -114,7 +114,7 @@ describe('StoryInterview', () => {
     expect(await screen.findByText('AI 未接続(定型文)')).toBeInTheDocument()
     expect(screen.getByText('AI につながらなかったため、答えをそのまま並べました')).toBeInTheDocument()
     expect(screen.getByTestId('story-preview').textContent).toBe('【出品者に聞きました】\n・入手のきっかけ:先輩から譲ってもらった')
-    expect(screen.queryByText(/AI からもう 1 問/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/AI からもう1問/)).not.toBeInTheDocument()
   })
 
   it('follow_up に答えると、extra と extra_question を付けて呼び直す(追加の質問は 1 回だけ)', async () => {
@@ -132,7 +132,7 @@ describe('StoryInterview', () => {
     await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
     await user.click(screen.getByRole('button', { name: '答えから文にする' }))
 
-    const extra = await screen.findByLabelText('AI からもう 1 問:旅行ではどんな場所を撮りましたか?')
+    const extra = await screen.findByLabelText('AI からもう1問:旅行ではどんな場所を撮りましたか?')
     await user.type(extra, '京都の古い町並み')
     await user.click(screen.getByRole('button', { name: '答えを足してもう一度まとめる' }))
 
@@ -173,5 +173,39 @@ describe('StoryInterview', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: '答えから文にする' })).toBeEnabled())
     expect(screen.getByLabelText('入手のきっかけ')).toHaveValue('先輩から')
     expect(screen.queryByRole('region', { name: 'AI がまとめた文' })).not.toBeInTheDocument()
+  })
+
+  it('Gemini の文が検査で全部落ちたとき(fallback かつ dropped > 0)は、「AI 未接続」と言わず、そのとおりに伝える', async () => {
+    const user = userEvent.setup()
+    mockFetch({ 'POST /ai/story': () => jsonResponse(200, { ...FALLBACK, dropped: 3 }) })
+    renderInterview()
+
+    await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
+    await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+
+    expect(await screen.findByText(/AI の文に答えに無い内容が入っていたため、AI の文は使わず、答えをそのまま並べました/)).toBeInTheDocument()
+    expect(screen.queryByText('AI 未接続(定型文)')).not.toBeInTheDocument()
+    expect(screen.queryByText(/AI につながらなかった/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/自動で外しました/)).not.toBeInTheDocument()
+  })
+
+  it('追加の質問に答えてあれば、主のボタン「答えから文にする」でも追加の答えを送る', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockFetch({ 'POST /ai/story': () => jsonResponse(200, GEMINI) })
+    renderInterview()
+
+    await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
+    await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+    await user.type(await screen.findByLabelText('AI からもう1問:旅行ではどんな場所を撮りましたか?'), '京都')
+    await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+
+    await waitFor(() => expect(calls.filter((c) => c.key === 'POST /ai/story')).toHaveLength(2))
+    expect(calls.filter((c) => c.key === 'POST /ai/story')[1].body).toMatchObject({
+      answers: [
+        { id: 'why', text: '先輩から' },
+        { id: 'extra', text: '京都' },
+      ],
+      extra_question: '旅行ではどんな場所を撮りましたか?',
+    })
   })
 })
