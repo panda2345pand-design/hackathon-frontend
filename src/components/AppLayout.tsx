@@ -5,12 +5,16 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { notifyError } from '../lib/errors'
 import { NotificationBell } from './NotificationBell'
+// 刷新した見た目(ヒーロー・AI 店員・キャラ選択・LIVE の点)。全ページで読む枠なのでここで読み込む
+import '../styles/hero-refresh.css'
 
 const NAV = [
-  { to: '/', label: 'さがす', end: true },
-  { to: '/sell', label: '出品する', end: false },
-  { to: '/me', label: 'マイページ', end: false },
-  { to: '/about-ai', label: 'AI のしくみ', end: false },
+  { to: '/', label: 'さがす', end: true, live: false },
+  // AI ライブ競り(60 秒で AI 代理人が競り合う)。赤い点で「いまやっている」感じを出す
+  { to: '/live/new', label: 'ライブ競り', end: false, live: true },
+  { to: '/sell', label: '出品する', end: false, live: false },
+  { to: '/me', label: 'マイページ', end: false, live: false },
+  { to: '/about-ai', label: 'AI のしくみ', end: false, live: false },
 ] as const
 
 /** Nego のマーク(アーチの形)。ランディングページのロゴと同じ図形なので、同じ製品だと分かる */
@@ -27,6 +31,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     <>
       {NAV.map((link) => (
         <NavLink key={link.to} to={link.to} end={link.end} className="nav-link" onClick={onNavigate}>
+          {link.live && <span className="live-dot live-dot--nav" aria-hidden />}
           {link.label}
         </NavLink>
       ))}

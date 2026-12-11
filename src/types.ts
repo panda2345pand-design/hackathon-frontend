@@ -192,6 +192,29 @@ export interface AutoNegotiation {
   created_at: string
   /** 一覧(GET /items/{id}/negotiations)にだけ付く */
   buyer?: UserRef
+  /** 買い手 AI のキャラ(せりふの口調だけに使う。金額の規則には関係しない)。古いバックエンドの応答には無い */
+  persona?: string | null
+}
+
+/** 買い手 AI のキャラ。口調だけが変わり、金額は公開した規則が決める */
+export type NegotiationPersona = 'standard' | 'osaka' | 'butler' | 'direct'
+
+// ---- AI 専属店員 ----
+
+/** pitch = 売り込みのひとこと(質問は空でよい)/ qa = 買い手の質問に答える */
+export type AiClerkMode = 'qa' | 'pitch'
+
+export interface AiClerkInput {
+  question?: string
+  mode: AiClerkMode
+}
+
+/** AI 専属店員の返事。出品者の最低価格は AI に渡していないので、返事にも出ない */
+export interface AiClerkReply {
+  reply: string
+  highlights: string[]
+  disclaimer: string
+  source: AiSource
 }
 
 // ---- 写真 ----

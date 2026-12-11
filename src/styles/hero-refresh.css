@@ -1,0 +1,491 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   見た目の刷新(2026-12-12)。index.css の決まり(緑 #02765D・Instrument Sans・角丸)はそのままに、
+   トップのファーストビュー・AI 専属店員・キャラ選択・LIVE の点・商品カードの奥行きを足す。
+   index.css のあとに読み込まれるので、ここに書いたものが優先される。
+   ───────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* 深い緑(ヒーローの面)と、その上の明るい緑(アクセント) */
+  --hero-deep: #062c24;
+  --hero-mid: #02765d;
+  --hero-end: #0a4f40;
+  --hero-glow: #5ef0c3;
+  /* LIVE の赤 */
+  --live-red: #ff3b4f;
+}
+
+/* 画面全体にうっすら奥行き: 上のほうだけ緑がかすかに差す */
+body {
+  background:
+    radial-gradient(1200px 420px at 50% -120px, rgb(2 118 93 / 0.07), transparent 70%),
+    var(--nego-bg);
+  background-attachment: fixed;
+}
+
+/* ── LIVE の点(ヒーロー・ナビ共通) ────────────────────────────────────────── */
+
+.live-dot {
+  background: var(--live-red);
+  border-radius: 50%;
+  box-shadow: 0 0 0 0 rgb(255 59 79 / 0.6);
+  display: inline-block;
+  flex: none;
+  height: 8px;
+  width: 8px;
+  animation: live-pulse 1.6s ease-out infinite;
+}
+
+.live-dot--nav {
+  margin-right: 6px;
+}
+
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(255 59 79 / 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgb(255 59 79 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(255 59 79 / 0);
+  }
+}
+
+/* ── ヒーロー(トップのファーストビュー) ─────────────────────────────────────── */
+
+.hero {
+  background:
+    radial-gradient(520px 320px at 88% 18%, rgb(94 240 195 / 0.22), transparent 70%),
+    radial-gradient(420px 300px at 6% 110%, rgb(94 240 195 / 0.14), transparent 70%),
+    linear-gradient(135deg, var(--hero-deep) 0%, var(--hero-mid) 58%, var(--hero-end) 100%);
+  border-radius: 24px;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.12) inset,
+    0 30px 60px -30px rgb(6 44 36 / 0.65);
+  color: #fff;
+  display: grid;
+  gap: clamp(20px, 4vw, 40px);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  overflow: hidden;
+  padding: clamp(24px, 5vw, 56px);
+  position: relative;
+}
+
+/* 細かい格子でうっすら質感を出す */
+.hero::before {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+  content: '';
+  inset: 0;
+  mask-image: linear-gradient(110deg, transparent 30%, #000 100%);
+  pointer-events: none;
+  position: absolute;
+}
+
+.hero__body {
+  min-width: 0;
+  position: relative;
+}
+
+.hero__eyebrow {
+  align-items: center;
+  background: rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 8px;
+  letter-spacing: 0.06em;
+  margin: 0 0 18px;
+  padding: 6px 12px;
+}
+
+.hero__title {
+  font-size: clamp(30px, 5.2vw, 60px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  margin: 0;
+}
+
+.hero__line {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.hero__lead {
+  color: rgb(255 255 255 / 0.84);
+  font-size: clamp(14px, 1.8vw, 17px);
+  line-height: 1.8;
+  margin: 16px 0 0;
+  max-width: 34em;
+}
+
+.hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.hero__cta {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  flex: 1 1 220px;
+  font-size: 16px;
+  font-weight: 700;
+  justify-content: center;
+  min-height: 52px;
+  padding: 12px 22px;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    transform var(--m-out) var(--m-ease),
+    box-shadow var(--m-out) var(--m-ease),
+    background-color var(--m-out) var(--m-ease);
+}
+
+.hero__cta--primary {
+  background: #fff;
+  box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.5);
+  color: var(--hero-deep);
+}
+
+.hero__cta--glass {
+  backdrop-filter: blur(8px);
+  background: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.32);
+  color: #fff;
+}
+
+.hero__cta:focus-visible {
+  outline: 3px solid var(--hero-glow);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero__cta:hover {
+    transform: translateY(-2px);
+  }
+
+  .hero__cta--primary:hover {
+    box-shadow: 0 16px 30px -12px rgb(0 0 0 / 0.55);
+  }
+
+  .hero__cta--glass:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+}
+
+.hero__cta:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* 右側の飾り: 2 つの AI のピンと、真ん中の方針バッジ */
+.hero__art {
+  align-content: center;
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  min-width: 0;
+  position: relative;
+}
+
+.hero__art::before {
+  /* 2 つのピンを結ぶ縦の光の線 */
+  background: linear-gradient(180deg, transparent, rgb(94 240 195 / 0.7), transparent);
+  content: '';
+  inset: 8% auto 8% 50%;
+  position: absolute;
+  width: 2px;
+}
+
+.hero__pin {
+  align-items: center;
+  background: rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 16px;
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 10px;
+  padding: 12px 16px;
+  position: relative;
+}
+
+.hero__pin--buyer {
+  justify-self: start;
+}
+
+.hero__pin--seller {
+  justify-self: end;
+}
+
+.hero__pin-dot {
+  background: var(--hero-glow);
+  border-radius: 50%;
+  box-shadow: 0 0 12px var(--hero-glow);
+  height: 10px;
+  width: 10px;
+}
+
+.hero__rule {
+  background: #fff;
+  border-radius: 999px;
+  box-shadow: 0 12px 30px -10px rgb(0 0 0 / 0.5);
+  color: var(--hero-deep);
+  font-size: 14px;
+  font-weight: 700;
+  padding: 10px 18px;
+  position: relative;
+  white-space: nowrap;
+}
+
+@media (max-width: 47.99em) {
+  .hero {
+    border-radius: 20px;
+    grid-template-columns: 1fr;
+  }
+
+  /* スマホでは飾りを出さない(2 つのボタンが画面の上のほうに来るように) */
+  .hero__art {
+    display: none;
+  }
+
+  .hero__cta {
+    flex-basis: 100%;
+  }
+}
+
+/* ── 商品カードの奥行き ─────────────────────────────────────────────────────── */
+
+.item-card {
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(31 36 33 / 0.05);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .item-card:hover {
+    border-color: rgb(2 118 93 / 0.35);
+    box-shadow:
+      0 2px 4px rgb(31 36 33 / 0.05),
+      0 18px 36px -16px rgb(6 44 36 / 0.35);
+    transform: translateY(-4px);
+  }
+}
+
+/* 「AI 交渉可」のバッジ: 明るい写真の上でも埋もれないように、濃い緑のグラデーションと白い縁・影を付ける */
+.negotiable-badge {
+  background: linear-gradient(135deg, var(--hero-deep), var(--hero-mid));
+  border: 1px solid rgb(255 255 255 / 0.35);
+  box-shadow: 0 4px 12px -4px rgb(6 44 36 / 0.7);
+}
+
+/* ── AI 専属店員(商品ページ) ─────────────────────────────────────────────────── */
+
+.ai-clerk {
+  background:
+    radial-gradient(420px 200px at 100% 0%, rgb(2 118 93 / 0.1), transparent 70%),
+    #fff;
+  border: 1px solid var(--nego-tint-line);
+  border-radius: 20px;
+  box-shadow: 0 20px 40px -28px rgb(6 44 36 / 0.45);
+  padding: clamp(16px, 3vw, 24px);
+}
+
+.ai-clerk__head {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.ai-clerk__avatar {
+  align-items: center;
+  background: linear-gradient(135deg, var(--hero-deep), var(--hero-mid));
+  border-radius: 14px;
+  box-shadow: 0 8px 18px -8px rgb(2 118 93 / 0.8);
+  color: #fff;
+  display: inline-flex;
+  flex: none;
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+}
+
+.ai-clerk__badge {
+  background: var(--live-red);
+}
+
+.ai-clerk__pitch {
+  background: linear-gradient(135deg, var(--hero-deep) 0%, var(--hero-mid) 70%);
+  box-shadow: 0 12px 24px -14px rgb(6 44 36 / 0.9);
+}
+
+.ai-clerk__chip {
+  background: var(--nego-tint);
+  border: 1px solid var(--nego-tint-line);
+  border-radius: 999px;
+  color: var(--nego-accent-text);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 8px 14px;
+  transition:
+    background-color var(--m-out) var(--m-ease),
+    transform var(--m-out) var(--m-ease);
+}
+
+.ai-clerk__chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ai-clerk__chip:not(:disabled):hover {
+    background: #d3ece4;
+    transform: translateY(-1px);
+  }
+}
+
+.ai-clerk__chip:focus-visible {
+  outline: 2px solid var(--nego-accent);
+  outline-offset: 2px;
+}
+
+/* 買い手の質問(右寄せ)と店員の答え(左寄せ) */
+.ai-clerk__q {
+  align-self: flex-end;
+  background: var(--nego-fill);
+  border-radius: 16px 16px 4px 16px;
+  font-size: 14px;
+  max-width: 85%;
+  overflow-wrap: anywhere;
+  padding: 8px 14px;
+}
+
+.ai-clerk__a {
+  align-self: flex-start;
+  animation: clerk-in 260ms var(--m-ease) both;
+  background: var(--nego-tint);
+  border: 1px solid rgb(2 118 93 / 0.18);
+  border-radius: 16px 16px 16px 4px;
+  max-width: 100%;
+  padding: 12px 16px;
+}
+
+.ai-clerk__a--pitch {
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, var(--hero-mid), var(--hero-glow)) border-box;
+  border: 2px solid transparent;
+}
+
+.ai-clerk__a--typing {
+  padding-block: 10px;
+}
+
+.ai-clerk__label {
+  color: var(--nego-accent-text);
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+.ai-clerk__highlights {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.ai-clerk__highlights li {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+  padding-left: 24px;
+  position: relative;
+}
+
+.ai-clerk__highlights li::before {
+  background: var(--nego-accent);
+  border-radius: 50%;
+  color: #fff;
+  content: '✓';
+  font-size: 11px;
+  height: 16px;
+  left: 0;
+  line-height: 16px;
+  position: absolute;
+  text-align: center;
+  top: 3px;
+  width: 16px;
+}
+
+.ai-clerk__form {
+  margin-top: 16px;
+}
+
+@keyframes clerk-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── 1 対 1 交渉のキャラ選び ─────────────────────────────────────────────────── */
+
+.persona-picker {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.persona-picker__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.persona-picker__fair {
+  align-items: center;
+  background: var(--nego-tint);
+  border-radius: 999px;
+  color: var(--nego-accent-text);
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px 10px;
+}
+
+.persona-badge {
+  align-self: flex-start;
+}
+
+/* ── 動きを減らす設定の人には、点滅と浮き上がりを止める ─────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot,
+  .ai-clerk__a {
+    animation: none;
+  }
+
+  .hero__cta,
+  .ai-clerk__chip {
+    transition: none;
+  }
+
+  .hero__cta:hover,
+  .hero__cta:active,
+  .ai-clerk__chip:hover {
+    transform: none !important;
+  }
+}

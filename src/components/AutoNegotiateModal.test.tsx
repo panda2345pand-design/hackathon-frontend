@@ -354,4 +354,66 @@ describe('AutoNegotiateModal', () => {
     expect(screen.queryByRole('group', { name: /あなたの得/ })).not.toBeInTheDocument()
     expect(screen.getByText(/あなたが入れた上限 ¥[0-9,]+ (より|ちょうど)/)).toBeInTheDocument()
   })
+
+  describe('買い手 AI のキャラ選び', () => {
+    it('4 つのキャラが選べ、はじめは「標準」。どれでも金額は規則が決めると書いてある', async () => {
+      mockFetch({})
+      renderModal()
+
+      const group = await screen.findByRole('group', { name: 'あなたの AI のキャラ' })
+      const radios = within(group).getAllByRole('radio')
+      expect(radios).toHaveLength(4)
+      expect(within(group).getByRole('radio', { name: /標準/ })).toBeChecked()
+      expect(within(group).getByRole('radio', { name: /大阪のおばちゃん/ })).not.toBeChecked()
+      expect(within(group).getByRole('radio', { name: /ていねいな執事/ })).toBeInTheDocument()
+      expect(within(group).getByRole('radio', { name: /熱血マニア/ })).toBeInTheDocument()
+      expect(screen.getByText('どのキャラを選んでも、金額は公開した規則が決めるので偏りません')).toBeInTheDocument()
+    })
+
+    it('大阪のおばちゃんを選ぶと persona を送り、結果の上にキャラのバッジを出す', async () => {
+      const user = userEvent.setup()
+      stubReducedMotion()
+      const { calls } = mockFetch({
+        'POST /items/i1/auto-negotiate': () => jsonResponse(200, { ...AGREED, persona: 'osaka' }),
+      })
+      renderModal()
+
+      await user.click(await screen.findByRole('radio', { name: /大阪のおばちゃん/ }))
+      expect(screen.getByText('「もう一声まけて〜」')).toBeInTheDocument()
+      await start(user)
+
+      expect(await screen.findByText('合意')).toBeInTheDocument()
+      expect(screen.getByLabelText('あなたの AI のキャラ:大阪のおばちゃん')).toBeInTheDocument()
+      expect(calls.find((c) => c.key === 'POST /items/i1/auto-negotiate')?.body).toEqual({
+        max_price: 5800,
+        persona: 'osaka',
+      })
+    })
+
+    it('応答に persona が無い(古いバックエンド)ときは、選んだキャラのバッジを出す', async () => {
+      const user = userEvent.setup()
+      stubReducedMotion()
+      mockFetch({ 'POST /items/i1/auto-negotiate': () => jsonResponse(200, AGREED) })
+      renderModal()
+
+      await user.click(await screen.findByRole('radio', { name: /ていねいな執事/ }))
+      await start(user)
+
+      expect(await screen.findByText('合意')).toBeInTheDocument()
+      expect(screen.getByLabelText('あなたの AI のキャラ:ていねいな執事')).toBeInTheDocument()
+    })
+
+    it('標準のままなら、body は前と同じ(persona を送らない)', async () => {
+      const user = userEvent.setup()
+      stubReducedMotion()
+      const { calls } = mockFetch({ 'POST /items/i1/auto-negotiate': () => jsonResponse(200, AGREED) })
+      renderModal()
+
+      await start(user)
+
+      expect(await screen.findByText('合意')).toBeInTheDocument()
+      expect(screen.getByLabelText('あなたの AI のキャラ:標準')).toBeInTheDocument()
+      expect(calls.find((c) => c.key === 'POST /items/i1/auto-negotiate')?.body).toEqual({ max_price: 5800 })
+    })
+  })
 })

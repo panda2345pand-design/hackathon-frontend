@@ -19,6 +19,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getCategories, getClusters, listItems } from '../api'
 import { EmptyState, ErrorState } from '../components/EmptyState'
+import { HeroBanner } from '../components/HeroBanner'
 import { ItemGrid, ItemGridSkeleton } from '../components/ItemGrid'
 import { OnboardingCard } from '../components/OnboardingCard'
 import { PAGE_SIZE } from '../config'
@@ -167,10 +168,13 @@ export function HomePage() {
 
   return (
     <Stack gap="xl">
+      {/* ページの大見出し(h1)はヒーローが持つ。下の「商品をさがす」は h2 */}
+      <HeroBanner />
+
       <OnboardingCard negotiableItemId={negotiableItemId} />
 
       <div>
-        <Title order={1} size="h2">
+        <Title order={2} size="h2">
           商品をさがす
         </Title>
         <Text c="dimmed" mt={6} maw={640}>
