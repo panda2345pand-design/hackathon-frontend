@@ -17,6 +17,7 @@ import {
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
+import { auctionMemberModeEnabled } from '../config'
 import { type ActiveAuction, type AuctionMode, createAuction, listActiveAuctions } from '../lib/auctionApi'
 import { errorMessage } from '../lib/errors'
 import { formatPrice, parseYen } from '../lib/format'
@@ -204,7 +205,9 @@ function JoinLobby() {
 function CreateForm() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const itemId = params.get('item_id')
+  const memberMode = auctionMemberModeEnabled()
+  // 商品とつなぐ(item_id)のは、落札額で購入へ進む本番購入モードのためだけ。体験モードだけのときは送らない
+  const itemId = memberMode ? params.get('item_id') : null
   const imageUrl = params.get('image_url')
   const [values, setValues] = useState<FormValues>(() => initialValues(params))
   const [errors, setErrors] = useState<FormErrors>({})
@@ -241,9 +244,9 @@ function CreateForm() {
         start_price: start,
         reserve_price: reserve,
         duration_seconds: Number(values.duration),
-        mode: values.mode,
+        mode: memberMode ? values.mode : 'guest',
         // 本番購入モードでは AI の練習相手を入れない(練習相手の上限で、本物の買い手の支払額が上がってしまうため)
-        seed_demo_bots: values.mode === 'guest' && values.seedBots,
+        seed_demo_bots: (!memberMode || values.mode === 'guest') && values.seedBots,
       })
       navigate(`/live/${created.join_code}/screen`)
     } catch (e) {
@@ -282,7 +285,7 @@ function CreateForm() {
             ))}
           </Group>
         </div>
-        {itemId ? (
+        {memberMode && itemId ? (
           <Alert color="nego" variant="light">
             出品中の商品とつないで開催します(本番購入モードでは、落札額で購入へ進めます)
           </Alert>
@@ -340,26 +343,32 @@ function CreateForm() {
             ]}
           />
         </div>
-        <div>
-          <Text size="sm" fw={600} mb={6}>
-            モード
+        {memberMode ? (
+          <div>
+            <Text size="sm" fw={600} mb={6}>
+              モード
+            </Text>
+            <SegmentedControl
+              value={values.mode}
+              onChange={(v) => set('mode', v as AuctionMode)}
+              data={[
+                { value: 'guest', label: '体験モード' },
+                { value: 'member', label: '本番購入モード', disabled: !itemId },
+              ]}
+            />
+            <Text size="xs" c="dimmed" mt={6}>
+              {values.mode === 'guest'
+                ? '体験モード: ログインなしで会場の全員が参加できます。お金は動きません'
+                : '本番購入モード: ログインした会員だけが参加でき、落札した人は落札額で購入へ進めます'}
+              {!itemId ? '(本番購入モードは、出品中の商品ページから開催したときに選べます)' : ''}
+            </Text>
+          </div>
+        ) : (
+          <Text size="xs" c="dimmed">
+            体験モード: ログインなしで会場の全員が参加できます。お金は動きません
           </Text>
-          <SegmentedControl
-            value={values.mode}
-            onChange={(v) => set('mode', v as AuctionMode)}
-            data={[
-              { value: 'guest', label: '体験モード' },
-              { value: 'member', label: '本番購入モード', disabled: !itemId },
-            ]}
-          />
-          <Text size="xs" c="dimmed" mt={6}>
-            {values.mode === 'guest'
-              ? '体験モード: ログインなしで会場の全員が参加できます。お金は動きません'
-              : '本番購入モード: ログインした会員だけが参加でき、落札した人は落札額で購入へ進めます'}
-            {!itemId ? '(本番購入モードは、出品中の商品ページから開催したときに選べます)' : ''}
-          </Text>
-        </div>
-        {values.mode === 'guest' ? (
+        )}
+        {!memberMode || values.mode === 'guest' ? (
           <Switch
             checked={values.seedBots}
             onChange={(e) => set('seedBots', e.currentTarget.checked)}
