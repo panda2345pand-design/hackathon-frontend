@@ -1,0 +1,677 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   AI ライブ競り(/live/*)だけの見た目。
+   会場のプロジェクターでも沈まないよう、ここだけは暗い緑の「ライブステージ」にする。
+   緑は Nego の #02765d をそのまま使い、光る部分だけ明るいエメラルド #10b981、強調はゴールド #f59e0b。
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.la-stage {
+  --la-bg-0: #091915;
+  --la-bg-1: #0f2d25;
+  --la-emerald: #10b981;
+  --la-emerald-deep: #02765d;
+  --la-gold: #f59e0b;
+  --la-ink: #ecfdf5;
+  --la-muted: rgb(236 253 245 / 0.66);
+  --la-line: rgb(16 185 129 / 0.22);
+  --la-card: rgb(255 255 255 / 0.05);
+  --la-card-strong: rgb(255 255 255 / 0.09);
+
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: var(--la-ink);
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgb(16 185 129 / 0.18), transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, rgb(245 158 11 / 0.1), transparent 60%),
+    linear-gradient(160deg, var(--la-bg-0) 0%, var(--la-bg-1) 100%);
+  overflow-x: hidden;
+}
+
+.la-stage a {
+  color: inherit;
+}
+
+.la-muted {
+  color: var(--la-muted);
+}
+
+.la-gold {
+  color: var(--la-gold);
+}
+
+.la-emerald {
+  color: var(--la-emerald);
+}
+
+.la-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- LIVE バッジ ---- */
+.la-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  font-size: 13px;
+  color: #fff;
+  background: rgb(239 68 68 / 0.18);
+  border: 1px solid rgb(239 68 68 / 0.5);
+}
+
+.la-live::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 0 rgb(239 68 68 / 0.7);
+  animation: la-pulse 1.4s infinite;
+}
+
+.la-live[data-off='true'] {
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.2);
+}
+
+.la-live[data-off='true']::before {
+  background: var(--la-muted);
+  animation: none;
+}
+
+@keyframes la-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(239 68 68 / 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgb(239 68 68 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(239 68 68 / 0);
+  }
+}
+
+/* ---- 面 ---- */
+.la-card {
+  background: var(--la-card);
+  border: 1px solid var(--la-line);
+  border-radius: 20px;
+  padding: 20px;
+  backdrop-filter: blur(6px);
+}
+
+.la-sheet {
+  background: #fff;
+  color: var(--nego-ink, #1f2421);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.35);
+}
+
+.la-pitch {
+  position: relative;
+  padding: 16px 18px 16px 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgb(16 185 129 / 0.16), rgb(245 158 11 / 0.1));
+  border: 1px solid rgb(245 158 11 / 0.35);
+}
+
+.la-pitch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--la-gold);
+}
+
+/* ---- 残り秒 ---- */
+.la-timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--la-ink);
+}
+
+.la-timer[data-urgent='true'] {
+  color: var(--la-gold);
+  animation: la-urgent 1s ease-in-out infinite;
+}
+
+@keyframes la-urgent {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+/* ---- QR ---- */
+.la-qr {
+  background: #fff;
+  border-radius: 20px;
+  padding: 10px;
+  line-height: 0;
+  box-shadow:
+    0 0 0 4px rgb(16 185 129 / 0.35),
+    0 0 40px rgb(16 185 129 / 0.35);
+}
+
+.la-qr svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.la-code {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--la-emerald);
+  text-shadow: 0 0 24px rgb(16 185 129 / 0.45);
+}
+
+/* ---- AI 代理人のカード ---- */
+.la-agents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.la-agent {
+  position: relative;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--la-card-strong);
+  border: 1px solid var(--la-line);
+  animation: la-pop 520ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  transition:
+    filter 400ms ease,
+    opacity 400ms ease,
+    transform 400ms ease,
+    box-shadow 400ms ease;
+}
+
+.la-agent-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.la-agent-emoji {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  background: rgb(16 185 129 / 0.18);
+}
+
+.la-agent-name {
+  font-weight: 700;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.la-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgb(16 185 129 / 0.18);
+  color: var(--la-emerald);
+  white-space: nowrap;
+}
+
+.la-badge[data-persona='osaka'] {
+  background: rgb(245 158 11 / 0.18);
+  color: var(--la-gold);
+}
+
+.la-badge[data-persona='butler'] {
+  background: rgb(255 255 255 / 0.12);
+  color: var(--la-ink);
+}
+
+.la-badge[data-persona='direct'] {
+  background: rgb(16 185 129 / 0.3);
+  color: #a7f3d0;
+}
+
+.la-bubble {
+  position: relative;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.la-bubble::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 16px;
+  border: 6px solid transparent;
+  border-top: 0;
+  border-bottom-color: rgb(255 255 255 / 0.1);
+}
+
+.la-agent[data-state='dropped'] {
+  filter: grayscale(1);
+  opacity: 0.55;
+  transform: scale(0.97);
+}
+
+.la-agent[data-state='dropped'] .la-bubble {
+  background: rgb(255 255 255 / 0.16);
+  animation: la-pop 360ms ease both;
+}
+
+.la-agent[data-state='duel'] {
+  border-color: var(--la-gold);
+  box-shadow:
+    0 0 0 2px rgb(245 158 11 / 0.5),
+    0 0 36px rgb(245 158 11 / 0.35);
+  transform: scale(1.04);
+}
+
+.la-agent[data-state='winner'] {
+  border-color: var(--la-emerald);
+  box-shadow:
+    0 0 0 3px rgb(16 185 129 / 0.7),
+    0 0 48px rgb(16 185 129 / 0.55);
+  transform: scale(1.06);
+}
+
+@keyframes la-pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---- 価格クロック ---- */
+.la-clock {
+  text-align: center;
+}
+
+.la-clock-price {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: #fff;
+  text-shadow:
+    0 0 30px rgb(16 185 129 / 0.6),
+    0 0 80px rgb(16 185 129 / 0.3);
+}
+
+.la-duel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-weight: 800;
+  color: #1f1300;
+  background: var(--la-gold);
+  box-shadow: 0 0 40px rgb(245 158 11 / 0.6);
+  animation: la-pop 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.la-spotlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(600px 380px at 50% 45%, rgb(245 158 11 / 0.16), transparent 70%);
+  animation: la-fade 600ms ease both;
+}
+
+.la-ticker {
+  min-height: 3.2em;
+  font-size: 18px;
+  text-align: center;
+  animation: la-pop 300ms ease both;
+}
+
+@keyframes la-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- 3・2・1 ---- */
+.la-countdown {
+  font-weight: 800;
+  line-height: 1;
+  color: var(--la-gold);
+  text-shadow: 0 0 60px rgb(245 158 11 / 0.6);
+  animation: la-count 1s ease-out both;
+}
+
+@keyframes la-count {
+  from {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ---- 木槌と落札 ---- */
+.la-sold {
+  position: relative;
+  text-align: center;
+  padding: 28px 24px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgb(16 185 129 / 0.28), rgb(2 118 93 / 0.4));
+  border: 2px solid var(--la-emerald);
+  box-shadow: 0 0 80px rgb(16 185 129 / 0.45);
+  animation: la-slam 700ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.la-sold[data-outcome='no_sale'] {
+  background: var(--la-card-strong);
+  border-color: rgb(255 255 255 / 0.25);
+  box-shadow: none;
+  animation: la-pop 420ms ease both;
+}
+
+.la-gavel {
+  display: inline-block;
+  font-size: 56px;
+  transform-origin: 80% 80%;
+  animation: la-gavel 700ms ease-out both;
+}
+
+.la-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgb(16 185 129 / 0.55), transparent 65%);
+  animation: la-flash 1200ms ease-out both;
+  z-index: 5;
+}
+
+@keyframes la-slam {
+  from {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.97);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes la-gavel {
+  0% {
+    transform: rotate(-50deg);
+  }
+  45% {
+    transform: rotate(18deg);
+  }
+  65% {
+    transform: rotate(-6deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+
+@keyframes la-flash {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---- ボタン(暗い面の上) ---- */
+.la-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 0;
+  font: inherit;
+  font-weight: 800;
+  font-size: 16px;
+  cursor: pointer;
+  color: #fff;
+  background: linear-gradient(135deg, var(--la-emerald), var(--la-emerald-deep));
+  box-shadow: 0 10px 30px rgb(16 185 129 / 0.35);
+  text-decoration: none;
+  transition:
+    transform var(--m-press, 90ms) ease,
+    box-shadow 150ms ease;
+}
+
+.la-btn:hover {
+  box-shadow: 0 12px 36px rgb(16 185 129 / 0.5);
+}
+
+.la-btn:active {
+  transform: scale(0.97);
+}
+
+.la-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.la-btn:focus-visible {
+  outline: 3px solid var(--la-gold);
+  outline-offset: 3px;
+}
+
+.la-btn[data-tone='gold'] {
+  color: #1f1300;
+  background: linear-gradient(135deg, #fbbf24, var(--la-gold));
+  box-shadow: 0 10px 30px rgb(245 158 11 / 0.35);
+}
+
+.la-btn[data-tone='ghost'] {
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.2);
+  box-shadow: none;
+}
+
+/* ---- 大画面(1280×720 を基準) ---- */
+.la-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 32px 26px;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.la-screen-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.la-screen-title {
+  font-size: clamp(22px, 2.6vw, 38px);
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 0;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.la-screen-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) 1.6fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.la-screen-qr {
+  /* 720px の高さに QR・番号・店員の実演が収まる大きさ(縦が広い画面ではもっと大きく) */
+  width: min(100%, 36vh, 340px);
+  margin: 0 auto;
+}
+
+.la-replay {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+@media (max-width: 860px) {
+  .la-screen {
+    padding: 16px;
+  }
+  .la-screen-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- スマホ ---- */
+.la-phone {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.la-phone-photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.la-persona-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.la-persona-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--nego-line-strong, rgb(31 36 33 / 0.2));
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.la-persona-chip[aria-checked='true'] {
+  border-color: var(--nego-accent, #02765d);
+  background: var(--nego-tint, #e9f5f1);
+  box-shadow: 0 0 0 2px rgb(2 118 93 / 0.25);
+}
+
+.la-persona-chip:focus-visible {
+  outline: 3px solid var(--nego-accent, #02765d);
+  outline-offset: 2px;
+}
+
+.la-celebrate {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 30%, rgb(255 255 255 / 0.25), transparent 55%),
+    linear-gradient(160deg, #10b981 0%, #02765d 70%, #014d3d 100%);
+  color: #fff;
+  animation: la-fade 500ms ease both;
+  overflow-y: auto;
+}
+
+.la-celebrate-inner {
+  max-width: 420px;
+  animation: la-slam 700ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.la-celebrate-price {
+  font-size: clamp(44px, 14vw, 64px);
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 30px rgb(0 0 0 / 0.25);
+}
+
+/* ---- 開催・ロビー ---- */
+.la-lobby-hero {
+  border-radius: 24px;
+  padding: 24px;
+  color: var(--la-ink, #ecfdf5);
+  background:
+    radial-gradient(700px 300px at 0% 0%, rgb(16 185 129 / 0.25), transparent 60%),
+    linear-gradient(160deg, #091915 0%, #0f2d25 100%);
+}
+
+.la-lobby-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+/* ---- 動きを減らす設定 ---- */
+@media (prefers-reduced-motion: reduce) {
+  .la-stage *,
+  .la-stage *::before,
+  .la-celebrate,
+  .la-celebrate * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .la-flash {
+    display: none;
+  }
+}
+
+/* 一覧のカードは白い面なので、暗い面の明るい文字色を受け継がない */
+.la-lobby-list > * {
+  color: var(--nego-ink, #1f2421);
+}
