@@ -330,7 +330,7 @@ function AppraisalBody({ onClose, photo, conditions, onApplyBundle, onApplyItem 
 /** 写真 1 枚に写った品をまとめて査定する。品は AI が見つけ、値段は予測モデル、セット価格は backend の規則が決める */
 export function BundleAppraisal({ opened, onClose, ...rest }: BundleAppraisalProps) {
   return (
-    <Modal opened={opened} onClose={onClose} title="写真 1 枚でまとめて査定" size="lg">
+    <Modal opened={opened} onClose={onClose} title="写真 1 枚でまとめて査定" size="lg" closeButtonProps={{ 'aria-label': '閉じる' }}>
       {opened && <AppraisalBody onClose={onClose} {...rest} />}
     </Modal>
   )

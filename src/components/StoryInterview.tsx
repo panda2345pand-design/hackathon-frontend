@@ -268,7 +268,7 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
 /** 決まった 4 問に答えると、AI が答えだけを使って紹介文にする。出品者が承認したときだけ説明欄に足す */
 export function StoryInterview({ opened, onClose, ...rest }: StoryInterviewProps) {
   return (
-    <Modal opened={opened} onClose={onClose} title="インタビューに答えて説明を深める" size="lg">
+    <Modal opened={opened} onClose={onClose} title="インタビューに答えて説明を深める" size="lg" closeButtonProps={{ 'aria-label': '閉じる' }}>
       {opened && <InterviewBody onClose={onClose} {...rest} />}
     </Modal>
   )
