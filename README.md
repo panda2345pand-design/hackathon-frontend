@@ -52,7 +52,7 @@ UTTC 10期 ハッカソン(AIコース)の課題「次世代フリマアプリ�
 - **構成**:ブラウザ → Vercel(Vite + React 19 + TypeScript + React Router + Mantine)→ HTTPS と WebSocket → Cloud Run(FastAPI)→ Cloud SQL(MySQL)。Gemini(Vertex AI)と機械学習モデルは、バックエンドが呼ぶ
 - **画面にビジネスロジックを置かない**:ID・購入金額・交渉の成立は、すべてバックエンドが決める。画面は API の値を出すだけ([方針](#方針))
 - **WebSocket**:お知らせをその場で出す。届くのは「できた」という合図だけで、中身は API で読み直す。切れたらつなぎ直し、そのあいだは 30 秒ごとに読む(`src/lib/realtime.ts`)
-- **テスト**:Vitest + React Testing Library で 188 件(27 ファイル)。バックエンドは pytest 194 件。GitHub Actions が main への push とプルリクエストごとに、lint → 型チェック → テスト → ビルドを実行する(上のバッジ)
+- **テスト**:Vitest + React Testing Library で 188 件(27 ファイル)。バックエンドは pytest 201 件。GitHub Actions が main への push とプルリクエストごとに、lint → 型チェック → テスト → ビルドを実行する(上のバッジ)
 - **設計の正本**:API の仕様はバックエンドの [docs/api.md](https://github.com/panda2345pand-design/hackathon-backend/blob/main/docs/api.md)、交渉の規則を測った数字は [docs/negotiation_report.md](https://github.com/panda2345pand-design/hackathon-backend/blob/main/docs/negotiation_report.md)。設計の判断・機械学習の数字・限界は、[バックエンドの README](https://github.com/panda2345pand-design/hackathon-backend#readme) にまとめてある
 
 ## 60 秒で試す
