@@ -1,0 +1,275 @@
+import { ActionIcon, Alert, Badge, Button, Group, Modal, Paper, Stack, Text, Textarea } from '@mantine/core'
+import { IconSparkles, IconX } from '@tabler/icons-react'
+import { useState } from 'react'
+import {
+  aiStory,
+  STORY_QUESTIONS,
+  storyLabel,
+  type StoryAnswer,
+  type StoryQuestionId,
+  type StoryResponse,
+  type StorySentence,
+} from '../api/assist'
+import { notifyError } from '../lib/errors'
+import { appendStorySection, buildStorySection } from '../lib/storySection'
+import '../styles/assist.css'
+import { AiSourceBadge } from './AiSourceBadge'
+
+const ANSWER_LIMIT = 300
+
+/** AI に渡す商品の情報(出品フォームの値)。金額の項目は持たない */
+export interface StoryItemInfo {
+  title: string
+  category: string
+  condition: string
+  brand: string
+}
+
+interface StoryInterviewProps {
+  opened: boolean
+  onClose: () => void
+  item: StoryItemInfo
+  /** 今の「商品の説明」 */
+  description: string
+  /** 出品者が「説明文に入れる」を押したときだけ呼ぶ。足したあとの説明全体を渡す */
+  onApply: (nextDescription: string) => void
+}
+
+type Answers = Record<StoryQuestionId, string>
+
+const EMPTY_ANSWERS: Answers = { why: '', use: '', weak: '', pass: '', extra: '' }
+
+const orNull = (value: string) => value.trim() || null
+
+function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterviewProps, 'opened'>) {
+  // 答えはこの画面の中だけに持つ(ブラウザの保存領域には残さない)
+  const [answers, setAnswers] = useState<Answers>(EMPTY_ANSWERS)
+  const [extraQuestion, setExtraQuestion] = useState<string | null>(null)
+  const [extraSent, setExtraSent] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [result, setResult] = useState<StoryResponse | null>(null)
+  const [sentences, setSentences] = useState<StorySentence[]>([])
+  const [active, setActive] = useState<number | null>(null)
+  const [tooLong, setTooLong] = useState(false)
+
+  const filled = STORY_QUESTIONS.some((q) => answers[q.id].trim())
+  const highlighted = new Set(active !== null ? (sentences[active]?.from ?? []) : [])
+
+  const setAnswer = (id: StoryQuestionId, text: string) => setAnswers((prev) => ({ ...prev, [id]: text }))
+
+  const generate = async (withExtra: boolean) => {
+    const sent: StoryAnswer[] = STORY_QUESTIONS.filter((q) => answers[q.id].trim()).map((q) => ({
+      id: q.id,
+      text: answers[q.id].trim(),
+    }))
+    const includeExtra = withExtra && extraQuestion !== null && answers.extra.trim() !== ''
+    if (includeExtra) sent.push({ id: 'extra', text: answers.extra.trim() })
+    setLoading(true)
+    try {
+      const res = await aiStory({
+        title: item.title.trim(),
+        category: orNull(item.category),
+        condition: orNull(item.condition),
+        brand: orNull(item.brand),
+        answers: sent,
+        extra_question: includeExtra ? extraQuestion : null,
+      })
+      setResult(res)
+      setSentences(res.sentences)
+      setActive(null)
+      setTooLong(false)
+      if (includeExtra) setExtraSent(true)
+      // 追加の質問は 1 回だけ
+      else if (!extraSent && extraQuestion === null && res.follow_up?.text) setExtraQuestion(res.follow_up.text)
+    } catch (error) {
+      // 答えは消さない(もう一度押せる)
+      notifyError(error, '文を作れませんでした')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const removeSentence = (index: number) => {
+    setSentences((prev) => prev.filter((_, i) => i !== index))
+    setActive(null)
+    setTooLong(false)
+  }
+
+  const preview = result && sentences.length > 0 ? buildStorySection(sentences.map((s) => s.text), result.source) : null
+
+  const apply = () => {
+    if (!preview) return
+    const next = appendStorySection(description, preview)
+    if (next === null) {
+      setTooLong(true)
+      return
+    }
+    onApply(next)
+  }
+
+  const answerField = (id: StoryQuestionId, label: string, question?: string) => (
+    <div key={id} className="assist-answer" data-highlight={highlighted.has(id)}>
+      <Textarea
+        label={label}
+        description={question}
+        autosize
+        minRows={2}
+        maxRows={6}
+        maxLength={ANSWER_LIMIT}
+        value={answers[id]}
+        onChange={(event) => setAnswer(id, event.currentTarget.value)}
+      />
+    </div>
+  )
+
+  return (
+    <Stack gap="md">
+      <Text size="sm">
+        答えた内容だけを使って、AI が紹介文にします。金額や連絡先は書かないでください(書いても文には入りません)
+      </Text>
+
+      {STORY_QUESTIONS.map((q) => answerField(q.id, q.label, q.question))}
+
+      {extraQuestion !== null && (
+        <Stack gap={6}>
+          {answerField('extra', `AI からもう 1 問:${extraQuestion}`)}
+          {!extraSent && (
+            <Group>
+              <Button
+                variant="light"
+                size="xs"
+                disabled={!answers.extra.trim() || loading}
+                onClick={() => generate(true)}
+              >
+                答えを足してもう一度まとめる
+              </Button>
+            </Group>
+          )}
+        </Stack>
+      )}
+
+      <Group>
+        <Button
+          onClick={() => generate(extraSent)}
+          disabled={!filled}
+          loading={loading}
+          leftSection={<IconSparkles size={16} aria-hidden />}
+        >
+          答えから文にする
+        </Button>
+      </Group>
+      {loading && (
+        <Text size="sm" c="dimmed" role="status">
+          AI が答えから文を書いています(最大 12 秒ほど)
+        </Text>
+      )}
+
+      {result && (
+        <Stack gap="sm" aria-label="AI がまとめた文" role="region">
+          <Group gap="xs">
+            <AiSourceBadge source={result.source} />
+            {result.source === 'fallback' && (
+              <Text size="sm" c="dimmed">
+                AI につながらなかったため、答えをそのまま並べました
+              </Text>
+            )}
+          </Group>
+          {result.dropped > 0 && (
+            <Text size="sm" c="dimmed">
+              答えに無い内容を含んでいた文を {result.dropped} 件、自動で外しました
+            </Text>
+          )}
+          {result.excluded_money && (
+            <Text size="sm" c="dimmed">
+              金額は文に入れていません
+            </Text>
+          )}
+          {result.excluded_contact && (
+            <Text size="sm" c="dimmed">
+              連絡先は文に入れていません
+            </Text>
+          )}
+
+          {sentences.length === 0 ? (
+            <Text size="sm" c="dimmed">
+              入れる文がありません。答えを足して、もう一度まとめてください。
+            </Text>
+          ) : (
+            <Stack gap={6} component="ul" m={0} p={0} style={{ listStyle: 'none' }}>
+              {sentences.map((sentence, index) => (
+                <li
+                  key={`${index}-${sentence.text}`}
+                  className="assist-sentence"
+                  data-active={active === index}
+                  tabIndex={0}
+                  onClick={() => setActive(index)}
+                  onFocus={() => setActive(index)}
+                  onMouseEnter={() => setActive(index)}
+                >
+                  <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
+                    <Text size="sm">{sentence.text}</Text>
+                    <Group gap={4}>
+                      {sentence.from.map((id) => (
+                        <Badge key={id} variant="light" size="sm" radius="sm">
+                          {storyLabel(id)}から
+                        </Badge>
+                      ))}
+                    </Group>
+                  </Stack>
+                  <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    aria-label="この文を消す"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      removeSentence(index)
+                    }}
+                  >
+                    <IconX size={16} aria-hidden />
+                  </ActionIcon>
+                </li>
+              ))}
+            </Stack>
+          )}
+
+          {preview && (
+            <div>
+              <Text size="xs" fw={600} c="dimmed" mb={4}>
+                説明欄の末尾に入る文の見本
+              </Text>
+              <Paper withBorder p="sm" bg="var(--mantine-color-gray-0)">
+                <Text className="assist-preview" data-testid="story-preview">
+                  {preview}
+                </Text>
+              </Paper>
+            </div>
+          )}
+        </Stack>
+      )}
+
+      {tooLong && (
+        <Alert color="red" variant="light" role="alert">
+          説明が 3000 字を超えるため入れられません。文を減らしてください
+        </Alert>
+      )}
+
+      <Group justify="flex-end" gap="xs">
+        <Button variant="default" onClick={onClose}>
+          キャンセル
+        </Button>
+        <Button onClick={apply} disabled={!preview}>
+          説明文に入れる
+        </Button>
+      </Group>
+    </Stack>
+  )
+}
+
+/** 決まった 4 問に答えると、AI が答えだけを使って紹介文にする。出品者が承認したときだけ説明欄に足す */
+export function StoryInterview({ opened, onClose, ...rest }: StoryInterviewProps) {
+  return (
+    <Modal opened={opened} onClose={onClose} title="インタビューに答えて説明を深める" size="lg" closeButtonProps={{ 'aria-label': '閉じる' }}>
+      {opened && <InterviewBody onClose={onClose} {...rest} />}
+    </Modal>
+  )
+}

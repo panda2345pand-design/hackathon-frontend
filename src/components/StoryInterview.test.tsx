@@ -1,0 +1,177 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import type { StoryResponse } from '../api/assist'
+import { jsonResponse, mockFetch, renderPage } from '../test/helpers'
+import { StoryInterview } from './StoryInterview'
+
+// 試験用(作業者が書いた)答えと返事
+const GEMINI: StoryResponse = {
+  sentences: [
+    { text: '大学の写真サークルで先輩から譲ってもらったカメラだそうです。', from: ['why'] },
+    { text: '露出計が少しずれるため、明るい所では暗めに撮っていたそうです。', from: ['weak'] },
+  ],
+  story: '大学の写真サークルで先輩から譲ってもらったカメラだそうです。露出計が少しずれるため、明るい所では暗めに撮っていたそうです。',
+  follow_up: { text: '旅行ではどんな場所を撮りましたか?' },
+  dropped: 1,
+  excluded_money: true,
+  excluded_contact: false,
+  source: 'gemini',
+}
+
+const FALLBACK: StoryResponse = {
+  sentences: [{ text: '入手のきっかけ:先輩から譲ってもらった', from: ['why'] }],
+  story: '・入手のきっかけ:先輩から譲ってもらった',
+  follow_up: null,
+  dropped: 0,
+  excluded_money: false,
+  excluded_contact: false,
+  source: 'fallback',
+}
+
+const ITEM = { title: 'ニコン FM2', category: 'Electronics', condition: '', brand: '' }
+
+function renderInterview(description = '', onApply = vi.fn()) {
+  renderPage(<StoryInterview opened onClose={vi.fn()} item={ITEM} description={description} onApply={onApply} />)
+  return onApply
+}
+
+describe('StoryInterview', () => {
+  it('答えが全部空なら「答えから文にする」を押せない', async () => {
+    const user = userEvent.setup()
+    mockFetch({})
+    renderInterview()
+
+    const button = await screen.findByRole('button', { name: '答えから文にする' })
+    expect(button).toBeDisabled()
+    await user.type(screen.getByLabelText('入手のきっかけ'), '   ')
+    expect(button).toBeDisabled()
+    await user.type(screen.getByLabelText('気になる点'), '露出計がずれる')
+    expect(button).toBeEnabled()
+  })
+
+  it('送る body は契約 A-3 の形で、空の答えと金額の項目(min_price など)は送らない', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockFetch({ 'POST /ai/story': () => jsonResponse(200, FALLBACK) })
+    renderInterview()
+
+    await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から譲ってもらった')
+    await user.type(screen.getByLabelText('気になる点'), '露出計がずれる')
+    await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+
+    await screen.findByText('AI 未接続(定型文)')
+    const body = calls.find((c) => c.key === 'POST /ai/story')?.body
+    expect(body).toEqual({
+      title: 'ニコン FM2',
+      category: 'Electronics',
+      condition: null,
+      brand: null,
+      answers: [
+        { id: 'why', text: '先輩から譲ってもらった' },
+        { id: 'weak', text: '露出計がずれる' },
+      ],
+      extra_question: null,
+    })
+    expect(JSON.stringify(body)).not.toMatch(/min_price|max_price|price/)
+  })
+
+  it('文と根拠のチップを出し、dropped・excluded_money を知らせる。文を消すと見本からも消える', async () => {
+    const user = userEvent.setup()
+    mockFetch({ 'POST /ai/story': () => jsonResponse(200, GEMINI) })
+    renderInterview()
+
+    await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
+    await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+
+    const region = await screen.findByRole('region', { name: 'AI がまとめた文' })
+    expect(within(region).getByText('Gemini が作成')).toBeInTheDocument()
+    expect(within(region).getByText('入手のきっかけから')).toBeInTheDocument()
+    expect(within(region).getByText('気になる点から')).toBeInTheDocument()
+    expect(within(region).getByText('答えに無い内容を含んでいた文を 1 件、自動で外しました')).toBeInTheDocument()
+    expect(within(region).getByText('金額は文に入れていません')).toBeInTheDocument()
+    expect(within(region).queryByText('連絡先は文に入れていません')).not.toBeInTheDocument()
+
+    const preview = screen.getByTestId('story-preview')
+    expect(preview.textContent).toBe(`【出品者に聞きました】\n${GEMINI.story}`)
+
+    // 文を押すと、根拠の答えの欄が光る
+    await user.click(within(region).getByText(GEMINI.sentences[1].text))
+    expect(screen.getByLabelText('気になる点').closest('.assist-answer')).toHaveAttribute('data-highlight', 'true')
+    expect(screen.getByLabelText('入手のきっかけ').closest('.assist-answer')).toHaveAttribute('data-highlight', 'false')
+
+    await user.click(within(region).getAllByRole('button', { name: 'この文を消す' })[1])
+    expect(screen.getByTestId('story-preview').textContent).toBe(`【出品者に聞きました】\n${GEMINI.sentences[0].text}`)
+  })
+
+  it('fallback のときは「AI 未接続」の印と添え書きを出し、見本は「・」付きの行にする', async () => {
+    const user = userEvent.setup()
+    mockFetch({ 'POST /ai/story': () => jsonResponse(200, FALLBACK) })
+    renderInterview()
+
+    await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から譲ってもらった')
+    await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+
+    expect(await screen.findByText('AI 未接続(定型文)')).toBeInTheDocument()
+    expect(screen.getByText('AI につながらなかったため、答えをそのまま並べました')).toBeInTheDocument()
+    expect(screen.getByTestId('story-preview').textContent).toBe('【出品者に聞きました】\n・入手のきっかけ:先輩から譲ってもらった')
+    expect(screen.queryByText(/AI からもう 1 問/)).not.toBeInTheDocument()
+  })
+
+  it('follow_up に答えると、extra と extra_question を付けて呼び直す(追加の質問は 1 回だけ)', async () => {
+    const user = userEvent.setup()
+    let n = 0
+    const { calls } = mockFetch({
+      'POST /ai/story': () => {
+        n += 1
+        // 2 回目もわざと follow_up を返す(画面は 2 問目を出さない)
+        return jsonResponse(200, n === 1 ? GEMINI : { ...GEMINI, follow_up: { text: '別の質問?' } })
+      },
+    })
+    renderInterview()
+
+    await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
+    await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+
+    const extra = await screen.findByLabelText('AI からもう 1 問:旅行ではどんな場所を撮りましたか?')
+    await user.type(extra, '京都の古い町並み')
+    await user.click(screen.getByRole('button', { name: '答えを足してもう一度まとめる' }))
+
+    await waitFor(() => expect(calls.filter((c) => c.key === 'POST /ai/story')).toHaveLength(2))
+    expect(calls.filter((c) => c.key === 'POST /ai/story')[1].body).toMatchObject({
+      answers: [
+        { id: 'why', text: '先輩から' },
+        { id: 'extra', text: '京都の古い町並み' },
+      ],
+      extra_question: '旅行ではどんな場所を撮りましたか?',
+    })
+    await waitFor(() => expect(screen.queryByRole('button', { name: '答えを足してもう一度まとめる' })).not.toBeInTheDocument())
+    expect(screen.queryByText(/別の質問/)).not.toBeInTheDocument()
+  })
+
+  it('「説明文に入れる」で末尾に足した説明全体を渡す。3000 字を超えるなら渡さずに知らせる', async () => {
+    const user = userEvent.setup()
+    mockFetch({ 'POST /ai/story': () => jsonResponse(200, FALLBACK) })
+    const onApply = renderInterview('あ'.repeat(2990))
+
+    await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
+    await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+    await screen.findByTestId('story-preview')
+    await user.click(screen.getByRole('button', { name: '説明文に入れる' }))
+
+    expect(await screen.findByText('説明が 3000 字を超えるため入れられません。文を減らしてください')).toBeInTheDocument()
+    expect(onApply).not.toHaveBeenCalled()
+  })
+
+  it('通信に失敗しても、答えは消さない', async () => {
+    const user = userEvent.setup()
+    mockFetch({ 'POST /ai/story': () => jsonResponse(500, {}) })
+    renderInterview()
+
+    await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
+    await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: '答えから文にする' })).toBeEnabled())
+    expect(screen.getByLabelText('入手のきっかけ')).toHaveValue('先輩から')
+    expect(screen.queryByRole('region', { name: 'AI がまとめた文' })).not.toBeInTheDocument()
+  })
+})
