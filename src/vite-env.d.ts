@@ -13,6 +13,7 @@ interface ImportMetaEnv {
   readonly VITE_DEMO_SELLER_EMAIL?: string
   readonly VITE_DEMO_PASSWORD?: string
   readonly VITE_AUCTION_MEMBER_MODE?: string
+  readonly VITE_BUNDLE_APPRAISAL?: string
 }
 
 interface ImportMeta {
