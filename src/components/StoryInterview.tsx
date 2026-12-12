@@ -55,8 +55,9 @@ export const STORY_TIMING = { clientGiveUpMs: (GIVE_UP_SECONDS + 6) * 1000 }
 
 // 画面の側で打ち切ったときに答えを並べる前に、金額・連絡先を伏せる(サーバーの mask より粗く、安全な側に倒す:
 // 3 桁以上の数字は全部「(金額)」にする)。サーバーに届かなかったので、サーバーの検査は通っていない
+// LINE・インスタなどの ID は backend の _CONTACT と同じ形(「LINE ID: fuuta_cam」「インスタ fuuta.photo」。「オンライン」の「ライン」は見ない)
 const CONTACT_PATTERN =
-  /[\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/\S+|www\.\S+|@[A-Za-z0-9_.]{2,}|\(?0\d{1,4}\)?[\s\-ー−]?\d{1,4}[\s\-ー−]?\d{3,4}/g
+  /[\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/\S+|www\.\S+|@[A-Za-z0-9_.]{2,}|(?<![A-Za-z])(?:line|instagram|insta|twitter|tiktok|id)(?![A-Za-z])\s*(?:id)?[^A-Za-z0-9\n。]{0,4}?[A-Za-z0-9_.-]{3,}|(?<![ァ-ヴー])(?:ライン|インスタグラム|インスタ|ツイッター)\s*(?:id)?[^A-Za-z0-9\n。]{0,4}?[A-Za-z0-9_.-]{3,}|\(?0\d{1,4}\)?[\s\-ー−]?\d{1,4}[\s\-ー−]?\d{3,4}/gi
 const MONEY_PATTERN = /[¥$]\s*\d[\d,.]*\s*[万千]?|\d[\d,.]*\s*[万千]?\s*(?:円|ドル)|\d[\d,.]*\s*[万千]|\d{3,}|[一二三四五六七八九十百千万]+円/g
 
 function maskLocally(text: string): { text: string; money: boolean; contact: boolean } {
@@ -155,9 +156,16 @@ function InterviewBody({ opened, onClose, item, description, onApply }: StoryInt
     setLoadingSince(Date.now())
     setTimedOut(false)
     const controller = new AbortController()
-    const timer = window.setTimeout(() => controller.abort(), STORY_TIMING.clientGiveUpMs)
+    // 時間で打ち切る。fetch を止めるだけでは、その前のトークンの取得が止まっているときに待ち続けるので、待つこと自体も打ち切る
+    let timer = 0
+    const giveUp = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => {
+        controller.abort()
+        reject(new DOMException('打ち切り', 'AbortError'))
+      }, STORY_TIMING.clientGiveUpMs)
+    })
     try {
-      const res = await aiStory(
+      const request = aiStory(
         {
         title: item.title.trim(),
         category: orNull(item.category),
@@ -169,6 +177,7 @@ function InterviewBody({ opened, onClose, item, description, onApply }: StoryInt
         },
         controller.signal,
       )
+      const res = await Promise.race([request, giveUp])
       setResult(res)
       setSentences(res.sentences)
       setActive(null)

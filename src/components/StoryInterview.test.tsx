@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { StoryResponse } from '../api/assist'
 import { jsonResponse, mockFetch, renderPage } from '../test/helpers'
+import { setTokenProvider } from '../api/client'
 import { STORY_TIMING, StoryInterview } from './StoryInterview'
 
 // 試験用(作業者が書いた)答えと返事
@@ -451,6 +452,48 @@ describe('StoryInterview', () => {
       expect(preview).not.toHaveTextContent(/3000|1234/)
     } finally {
       STORY_TIMING.clientGiveUpMs = saved
+    }
+  })
+
+  it('打ち切ったときは、LINE・インスタの ID も伏せる(別製品レビュー 2-1)', async () => {
+    const user = userEvent.setup()
+    const saved = STORY_TIMING.clientGiveUpMs
+    STORY_TIMING.clientGiveUpMs = 300
+    try {
+      mockFetch({
+        'POST /ai/story': (init) =>
+          new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+          }) as unknown as Response,
+      })
+      renderInterview()
+      await user.type(await screen.findByLabelText('入手のきっかけ'), 'LINE ID: fuuta_cam に連絡')
+      await user.type(screen.getByLabelText('気になる点'), 'インスタ fuuta.photo で写真あり')
+      await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+      const preview = await screen.findByTestId('story-preview')
+      expect(preview).not.toHaveTextContent(/fuuta/)
+      expect(preview).toHaveTextContent('(連絡先)')
+      expect(screen.getByText('連絡先は文に入れていません')).toBeInTheDocument()
+    } finally {
+      STORY_TIMING.clientGiveUpMs = saved
+    }
+  })
+
+  it('ログインのトークンの取得が止まっても、打ち切りの時間で答えを並べる(別製品レビュー 2-2)', async () => {
+    const user = userEvent.setup()
+    const saved = STORY_TIMING.clientGiveUpMs
+    STORY_TIMING.clientGiveUpMs = 300
+    setTokenProvider(() => new Promise<string | null>(() => {}))
+    try {
+      mockFetch({})
+      renderInterview()
+      await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
+      await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+      expect(await screen.findByText(/AI が時間内に返らなかったため、答えをそのまま並べました/)).toBeInTheDocument()
+      expect(screen.getByTestId('story-preview')).toHaveTextContent('入手のきっかけ:先輩から')
+    } finally {
+      STORY_TIMING.clientGiveUpMs = saved
+      setTokenProvider(() => Promise.resolve(null))
     }
   })
 })
