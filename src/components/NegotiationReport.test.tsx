@@ -34,6 +34,10 @@ const SAMPLE: NegotiationReportCondition = {
   guess_rate: 0.439,
   buyer_max_known_rate: 0,
   probing: { after_1_no_deal: 0.413, after_5_no_deals: 0.74 },
+  paces: [
+    { key: 'quick', label: '早くまとめる', efficiency: 1, rounds_mean: 3.96, seller_share_mean: 0.652, buyer_saving_mean: 0.024, guess_rate: 0.41 },
+    { key: 'balanced', label: 'バランス', efficiency: 1, rounds_mean: 4, seller_share_mean: 0.448, buyer_saving_mean: 0.036, guess_rate: 0.439 },
+  ],
 }
 const WIDE: NegotiationReportCondition = {
   ...SAMPLE,
@@ -120,6 +124,18 @@ describe('NegotiationReport(AI 代理人の成績表)', () => {
     expect(screen.getByText(/10,000 回ずつ/)).toBeInTheDocument()
     // 取引ごとには出さない「2 人の得の合計」を、ここ(たくさんの交渉をまとめた数字)でも円では足さない。開発の記録(直す前 / 直した後)も出さない
     expect(screen.queryByText(/直す前|直した後|直したこと/)).not.toBeInTheDocument()
+  })
+
+  it('進め方ごとの違い(往復・分け方・言い当てられる割合)を表で出す。古い応答(paces なし)では出さない', async () => {
+    mockFetch({ 'GET /ai/info': () => jsonResponse(200, INFO) })
+    renderPage(<NegotiationReport />)
+    const group = await screen.findByRole('group', { name: '進め方ごとの違い' })
+    const rows = within(group).getAllByRole('row')
+    expect(rows).toHaveLength(3)
+    expect(rows[1]).toHaveTextContent('早くまとめる3.9665%:35%41%')
+    expect(rows[2]).toHaveTextContent('バランス4.0045%:55%44%')
+    await userEvent.click(screen.getByRole('radio', { name: 'ばらばら' }))
+    expect(screen.getByRole('group', { name: '進め方ごとの違い' })).toBeInTheDocument()
   })
 
   it('場合を切り替えると、その場合の数字になる', async () => {

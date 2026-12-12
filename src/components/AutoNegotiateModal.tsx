@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Modal, NumberInput, Skeleton, Stack, Text } from '@mantine/core'
+import { Alert, Badge, Button, Group, Modal, NumberInput, SegmentedControl, Skeleton, Stack, Text } from '@mantine/core'
 import { IconArrowsExchange, IconScale, IconSparkles } from '@tabler/icons-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { ApiError, autoNegotiate } from '../api'
@@ -6,10 +6,11 @@ import { errorMessage } from '../lib/errors'
 import { formatPrice, parseYen } from '../lib/format'
 import { prefersReducedMotion } from '../lib/motion'
 import { bubbleCount, defaultMaxPrice } from '../lib/negotiation'
+import { DEFAULT_PACE, PACES, isPace, paceInfo } from '../lib/paces'
 import { DEFAULT_PERSONA, personaInfo } from '../lib/personas'
 import { PersonaAvatar } from './PersonaAvatar'
 import { PersonaPicker } from './PersonaPicker'
-import type { AutoNegotiation, ItemDetail, NegotiationPersona, PriceEstimate } from '../types'
+import type { AutoNegotiation, ItemDetail, NegotiationPace, NegotiationPersona, PriceEstimate } from '../types'
 import { AiSourceBadge } from './AiSourceBadge'
 import { BuyerGainBar } from './BuyerGainBar'
 import { NegotiationAiInputs } from './NegotiationAiInputs'
@@ -127,6 +128,8 @@ export function AutoNegotiateModal({
   const [inputError, setInputError] = useState<string | null>(null)
   /** 買い手 AI のキャラ。口調だけが変わる(金額の規則には渡さない) */
   const [persona, setPersona] = useState<NegotiationPersona>(DEFAULT_PERSONA)
+  /** 進め方。キャラと違い、金額の規則に渡す(買い手の AI の上げ方と、最後の往復の金額の位置の範囲が変わる) */
+  const [pace, setPace] = useState<NegotiationPace>(DEFAULT_PACE)
   const [running, setRunning] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [result, setResult] = useState<AutoNegotiation | null>(null)
@@ -179,7 +182,7 @@ export function AutoNegotiateModal({
     setFailure(null)
     setRunning(true)
     try {
-      const res = await autoNegotiate(item.id, maxPrice, persona)
+      const res = await autoNegotiate(item.id, maxPrice, persona, pace)
       setResult(res)
       // 動きを減らす設定の人には、最初から全部を見せる
       setVisible(prefersReducedMotion() ? bubbleCount(res.rounds) : Math.min(1, bubbleCount(res.rounds)))
@@ -263,6 +266,24 @@ export function AutoNegotiateModal({
                 )}
               </div>
 
+              <div>
+                <Text size="sm" fw={500} mb={6} id="pace-label">
+                  進め方
+                </Text>
+                <SegmentedControl
+                  aria-labelledby="pace-label"
+                  value={pace}
+                  onChange={(value) => setPace(isPace(value) ? value : DEFAULT_PACE)}
+                  data={PACES.map((p) => ({ value: p.id, label: p.label }))}
+                  size="sm"
+                  fullWidth
+                />
+                <Text size="xs" c="dimmed" mt={6} lh={1.6}>
+                  {paceInfo(pace).description}
+                  金額は公開した規則が決めます(違いは「AI のしくみ」の成績表)。
+                </Text>
+              </div>
+
               <fieldset className="persona-picker">
                 <Text component="legend" size="sm" fw={500} mb={6}>
                   あなたの AI のキャラ
@@ -318,7 +339,12 @@ export function AutoNegotiateModal({
         {result && (
           <Stack gap="md">
             {/* 応答に persona が無い(古いバックエンド)ときは、選んだキャラを出す */}
-            <PersonaBadge persona={result.persona ?? persona} />
+            <Group gap="xs">
+              <PersonaBadge persona={result.persona ?? persona} />
+              <Badge variant="outline" size="md" aria-label={`進め方:${paceInfo(result.pace ?? pace).label}`}>
+                進め方:{paceInfo(result.pace ?? pace).label}
+              </Badge>
+            </Group>
             {typeof result.max_price === 'number' && (
               <Text size="xs" c="dimmed" className="price">
                 あなたの上限:{formatPrice(result.max_price)}
