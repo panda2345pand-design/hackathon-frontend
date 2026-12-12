@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { StoryResponse } from '../api/assist'
 import { jsonResponse, mockFetch, renderPage } from '../test/helpers'
-import { StoryInterview } from './StoryInterview'
+import { setTokenProvider } from '../api/client'
+import { STORY_TIMING, StoryInterview } from './StoryInterview'
 
 // 試験用(作業者が書いた)答えと返事
 const GEMINI: StoryResponse = {
@@ -390,6 +391,109 @@ describe('StoryInterview', () => {
       expect(screen.queryByText(/送らず|端末の中だけ/)).not.toBeInTheDocument()
     } finally {
       vi.unstubAllGlobals()
+    }
+  })
+
+  it('待っている途中で窓を閉じたら、秒数を数えるのを止める(開き直すと、経った秒数から続ける)', async () => {
+    const user = userEvent.setup()
+    mockFetch({ 'POST /ai/story': () => new Promise<Response>(() => {}) as unknown as Response })
+    function Harness() {
+      const [opened, setOpened] = useState(true)
+      return (
+        <>
+          <button type="button" onClick={() => setOpened(true)}>
+            開く
+          </button>
+          <StoryInterview opened={opened} onClose={() => setOpened(false)} item={ITEM} description="" onApply={vi.fn()} />
+        </>
+      )
+    }
+    renderPage(<Harness />)
+    const set = vi.spyOn(window, 'setInterval')
+    const clear = vi.spyOn(window, 'clearInterval')
+    try {
+      await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
+      await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+      await screen.findByText(/書いています… 0 秒/)
+      // 1 秒ごとに数える timer の id
+      const ids = set.mock.results.filter((_, i) => set.mock.calls[i][1] === 1000).map((r) => r.value as number)
+      expect(ids.length).toBeGreaterThan(0)
+      await user.click(screen.getByRole('button', { name: 'キャンセル' }))
+      await waitFor(() => expect(ids.every((id) => clear.mock.calls.some((c) => c[0] === id))).toBe(true))
+      await user.click(screen.getByRole('button', { name: '開く' }))
+      expect(await screen.findByText(/書いています… \d+ 秒/)).toBeInTheDocument()
+    } finally {
+      set.mockRestore()
+      clear.mockRestore()
+    }
+  })
+
+  it('サーバーの 12 秒+余裕を過ぎても返らなければ打ち切り、答えをそのまま並べる(金額・連絡先は伏せる)', async () => {
+    const user = userEvent.setup()
+    const saved = STORY_TIMING.clientGiveUpMs
+    STORY_TIMING.clientGiveUpMs = 300
+    try {
+      mockFetch({
+        'POST /ai/story': (init) =>
+          new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+          }) as unknown as Response,
+      })
+      renderInterview()
+      await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から 3000円で買った')
+      await user.type(screen.getByLabelText('気になる点'), '090-1234-5678 まで')
+      await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+
+      expect(await screen.findByText(/AI が時間内に返らなかったため、答えをそのまま並べました/)).toBeInTheDocument()
+      expect(screen.queryByText(/書いています…/)).not.toBeInTheDocument()
+      const preview = screen.getByTestId('story-preview')
+      expect(preview).toHaveTextContent('入手のきっかけ:先輩から (金額)で買った')
+      expect(preview).toHaveTextContent('気になる点:(連絡先) まで')
+      expect(preview).not.toHaveTextContent(/3000|1234/)
+    } finally {
+      STORY_TIMING.clientGiveUpMs = saved
+    }
+  })
+
+  it('打ち切ったときは、LINE・インスタの ID も伏せる(別製品レビュー 2-1)', async () => {
+    const user = userEvent.setup()
+    const saved = STORY_TIMING.clientGiveUpMs
+    STORY_TIMING.clientGiveUpMs = 300
+    try {
+      mockFetch({
+        'POST /ai/story': (init) =>
+          new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+          }) as unknown as Response,
+      })
+      renderInterview()
+      await user.type(await screen.findByLabelText('入手のきっかけ'), 'LINE ID: fuuta_cam に連絡')
+      await user.type(screen.getByLabelText('気になる点'), 'インスタ fuuta.photo で写真あり')
+      await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+      const preview = await screen.findByTestId('story-preview')
+      expect(preview).not.toHaveTextContent(/fuuta/)
+      expect(preview).toHaveTextContent('(連絡先)')
+      expect(screen.getByText('連絡先は文に入れていません')).toBeInTheDocument()
+    } finally {
+      STORY_TIMING.clientGiveUpMs = saved
+    }
+  })
+
+  it('ログインのトークンの取得が止まっても、打ち切りの時間で答えを並べる(別製品レビュー 2-2)', async () => {
+    const user = userEvent.setup()
+    const saved = STORY_TIMING.clientGiveUpMs
+    STORY_TIMING.clientGiveUpMs = 300
+    setTokenProvider(() => new Promise<string | null>(() => {}))
+    try {
+      mockFetch({})
+      renderInterview()
+      await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
+      await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+      expect(await screen.findByText(/AI が時間内に返らなかったため、答えをそのまま並べました/)).toBeInTheDocument()
+      expect(screen.getByTestId('story-preview')).toHaveTextContent('入手のきっかけ:先輩から')
+    } finally {
+      STORY_TIMING.clientGiveUpMs = saved
+      setTokenProvider(() => Promise.resolve(null))
     }
   })
 })
