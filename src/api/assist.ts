@@ -3,7 +3,7 @@
 import type { AiSource, PriceEstimate } from '../types'
 import { request } from './client'
 
-export type StoryQuestionId = 'why' | 'use' | 'weak' | 'pass' | 'extra'
+export type StoryQuestionId = 'why' | 'use' | 'weak' | 'pass' | 'extra' | 'extra2'
 
 /** AI インタビューの決まった 4 問(backend の app/services/ai_story.py の QUESTIONS と同じ id・同じ文字列) */
 export const STORY_QUESTIONS = [
@@ -13,11 +13,13 @@ export const STORY_QUESTIONS = [
   { id: 'pass', label: '手放す理由', question: '手放す理由と、次に使う人へひとことお願いします。' },
 ] as const satisfies readonly { id: StoryQuestionId; label: string; question: string }[]
 
-/** 5 つ目の質問(前の返事の follow_up をそのまま使う)の短い名前 */
-export const EXTRA_LABEL = 'AI からの追加の質問'
+/** 深掘りの質問(前の返事の follow_ups をそのまま使う)の短い名前 */
+export const EXTRA_LABEL = '深掘り1'
+export const EXTRA2_LABEL = '深掘り2'
 
 /** 答えの id → 画面の短い名前 */
 export function storyLabel(id: StoryQuestionId): string {
+  if (id === 'extra2') return EXTRA2_LABEL
   return STORY_QUESTIONS.find((q) => q.id === id)?.label ?? EXTRA_LABEL
 }
 
@@ -34,6 +36,8 @@ export interface StoryRequest {
   brand: string | null
   answers: StoryAnswer[]
   extra_question: string | null
+  /** answers に extra2 があるときだけ(前の返事の follow_ups[1].text) */
+  extra_question2?: string | null
 }
 
 export interface StorySentence {
@@ -42,10 +46,18 @@ export interface StorySentence {
   from: StoryQuestionId[]
 }
 
+export interface StoryFollowUp {
+  text: string
+  source: 'gemini' | 'template'
+}
+
 export interface StoryResponse {
   sentences: StorySentence[]
   story: string
+  /** follow_ups の最初の 1 つ(古い形。新しい画面は follow_ups を使う) */
   follow_up: { text: string } | null
+  /** 深掘りの質問(0〜2 個)。gemini = 答えから AI が作った / template = 品の種類ごとの決まった質問 */
+  follow_ups?: StoryFollowUp[]
   dropped: number
   excluded_money: boolean
   excluded_contact: boolean

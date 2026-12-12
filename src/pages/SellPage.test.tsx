@@ -280,6 +280,14 @@ const FROM_PHOTO: DescribeImageResponse = {
   source: 'gemini',
 }
 
+/** 写真の読み取り結果の知らせ(読み取り中の「入れています…」とは別の status) */
+async function photoStatus() {
+  const text = await screen.findByText(/写真から「|AI につながっていないため|写真からは、新しく/)
+  const box = text.closest('[role="status"]')
+  if (!(box instanceof HTMLElement)) throw new Error('status が見つからない')
+  return box
+}
+
 async function choosePhoto(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('option', { name: '家電' })
   await user.upload(screen.getByLabelText('商品の写真'), PHOTO)
@@ -336,7 +344,7 @@ describe('SellPage(写真)', () => {
     await choosePhoto(user)
     await user.click(screen.getByRole('button', { name: '写真を外す' }))
     expect(screen.queryByRole('img', { name: '選んだ写真' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /写真を選ぶ/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /写真を撮る・選ぶ/ })).toBeInTheDocument()
 
     await fillRequired(user)
     await user.type(screen.getByLabelText(/商品の説明/), '説明です')
@@ -375,7 +383,7 @@ describe('SellPage(写真)', () => {
     expect(calls.some((c) => c.key === 'POST /images')).toBe(false)
   })
 
-  it('「写真から入力する」は空の項目だけを埋め、入力済みの項目は「上書きする」を押すまで変えない。元にも戻せる', async () => {
+  it('写真を選ぶだけで AI が空の項目を埋め、入力済みの項目は「上書きする」を押すまで変えない。元にも戻せる', async () => {
     const user = userEvent.setup()
     const { calls } = mockFetch({
       'GET /categories': () => jsonResponse(200, CATEGORIES),
@@ -384,12 +392,12 @@ describe('SellPage(写真)', () => {
     })
     renderSell()
 
-    await choosePhoto(user)
     // 商品名だけ、先に自分で入れておく
+    await screen.findByRole('option', { name: '家電' })
     await user.type(screen.getByLabelText(/商品名/), '自分で書いた名前')
-    await user.click(screen.getByRole('button', { name: '写真から入力する' }))
+    await choosePhoto(user)
 
-    const status = await screen.findByRole('status')
+    const status = await photoStatus()
     expect(calls.find((c) => c.key === 'POST /ai/describe-image')?.body).toEqual({ image_id: 'img1' })
     expect(within(status).getByText('Gemini が作成')).toBeInTheDocument()
     expect(within(status).getByText(/「カテゴリ・状態・ブランド・商品の説明」を入力しました/)).toBeInTheDocument()
@@ -412,7 +420,7 @@ describe('SellPage(写真)', () => {
     expect(screen.getByLabelText(/商品の説明/)).toHaveValue('')
   })
 
-  it('写真から入力したら、そのまま価格の目安 → 最低価格の候補まで進める', async () => {
+  it('写真を選ぶだけで、AI の入力から価格の目安まで自動で出し、最低価格の候補まで進める', async () => {
     const user = userEvent.setup()
     const { calls } = mockFetch({
       'GET /categories': () => jsonResponse(200, CATEGORIES),
@@ -423,11 +431,8 @@ describe('SellPage(写真)', () => {
     renderSell()
 
     await choosePhoto(user)
-    await user.click(screen.getByRole('button', { name: '写真から入力する' }))
-    const status = await screen.findByRole('status')
-    await user.click(within(status).getByRole('button', { name: '続けて価格の目安を見る' }))
 
-    // 写真から入った内容で価格を聞いている
+    // 押さなくても、写真から入った内容で価格を聞いている
     await user.click(await screen.findByRole('button', { name: 'この価格を使う' }))
     expect(calls.find((c) => c.key === 'POST /ai/price')?.body).toMatchObject({
       title: 'ナイキ ランニングシューズ',
@@ -443,6 +448,55 @@ describe('SellPage(写真)', () => {
     ])
   })
 
+  it('写真を続けて変えたら、前の写真の読み取りが遅れて返っても使わない(新しい写真の結果と混ぜない)', async () => {
+    const user = userEvent.setup()
+    let releaseFirst: (r: Response) => void = () => {}
+    let uploads = 0
+    let reads = 0
+    mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /images': () => {
+        uploads += 1
+        return jsonResponse(201, { ...UPLOADED, id: `img${uploads}`, url: `https://api.example/images/img${uploads}` })
+      },
+      'POST /ai/describe-image': () => {
+        reads += 1
+        if (reads === 1) return new Promise<Response>((resolve) => (releaseFirst = resolve)) as unknown as Response
+        return jsonResponse(200, { title: '2 枚目の品', category: null, condition: null, brand: null, description: null, source: 'gemini' })
+      },
+    })
+    renderSell()
+
+    await choosePhoto(user)
+    await user.upload(screen.getByLabelText('商品の写真'), PHOTO)
+    expect(await screen.findByText(/写真から「商品名」を入力しました/)).toBeInTheDocument()
+    releaseFirst(jsonResponse(200, FROM_PHOTO))
+    await new Promise((r) => setTimeout(r, 50))
+
+    expect(screen.getByLabelText(/商品名/)).toHaveValue('2 枚目の品')
+    expect(screen.getByLabelText(/ブランド/)).toHaveValue('')
+    expect(screen.getByLabelText(/商品の説明/)).toHaveValue('')
+  })
+
+  it('商品名・カテゴリ・状態をもう入れてあっても、写真を選べば価格の目安を出す', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /images': () => jsonResponse(201, UPLOADED),
+      'POST /ai/describe-image': () => jsonResponse(200, FROM_PHOTO),
+      'POST /ai/price': () => jsonResponse(200, ESTIMATE),
+    })
+    renderSell()
+    await screen.findByRole('option', { name: '家電' })
+    await user.type(screen.getByLabelText(/商品名/), 'ナイキ ランニングシューズ')
+    await user.selectOptions(screen.getByLabelText(/カテゴリ/), '家電')
+    await user.selectOptions(screen.getByLabelText(/状態/), '目立った傷なし')
+    await choosePhoto(user)
+
+    expect(await screen.findByRole('button', { name: 'この価格を使う' })).toBeInTheDocument()
+    expect(calls.filter((c) => c.key === 'POST /ai/price')).toHaveLength(1)
+  })
+
   it('値が null の項目や、選択肢に無いカテゴリは入れない', async () => {
     const user = userEvent.setup()
     mockFetch({
@@ -454,7 +508,6 @@ describe('SellPage(写真)', () => {
     renderSell()
 
     await choosePhoto(user)
-    await user.click(screen.getByRole('button', { name: '写真から入力する' }))
 
     expect(await screen.findByText(/「商品名・商品の説明」を入力しました/)).toBeInTheDocument()
     expect(screen.getByLabelText(/カテゴリ/)).toHaveValue('')
@@ -472,11 +525,11 @@ describe('SellPage(写真)', () => {
     })
     renderSell()
 
-    await choosePhoto(user)
+    await screen.findByRole('option', { name: '家電' })
     await user.type(screen.getByLabelText(/商品名/), '自分で書いた名前')
-    await user.click(screen.getByRole('button', { name: '写真から入力する' }))
+    await choosePhoto(user)
 
-    const status = await screen.findByRole('status')
+    const status = await photoStatus()
     expect(within(status).getByText('AI 未接続(定型文)')).toBeInTheDocument()
     expect(within(status).getByText(/AI につながっていないため、写真からは入力できませんでした/)).toBeInTheDocument()
     expect(within(status).queryByRole('button')).not.toBeInTheDocument()
@@ -659,7 +712,7 @@ describe('SellPage(写真でまとめて査定)', () => {
     renderSell()
 
     await choosePhoto(user)
-    expect(screen.getByRole('button', { name: '写真から入力する' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '写真からもう一度入力する' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '写真 1 枚でまとめて査定' })).not.toBeInTheDocument()
   })
 
