@@ -187,14 +187,14 @@ function BidForm({
           <Text size="sm" fw={600} mb={6} id="strategy-label">
             戦略
           </Text>
-          <div className="la-persona-chips la-strategy-chips" role="radiogroup" aria-labelledby="strategy-label">
+          <div className="la-strategy-chips" role="radiogroup" aria-labelledby="strategy-label">
             {STRATEGIES.map((s) => (
               <button
                 key={s.id}
                 type="button"
                 role="radio"
                 aria-checked={strategy === s.id}
-                className="la-persona-chip"
+                className="la-strategy-chip"
                 onClick={() => setStrategy(s.id)}
               >
                 {s.label}

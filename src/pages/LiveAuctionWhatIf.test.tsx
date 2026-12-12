@@ -146,4 +146,23 @@ describe('戦略(攻め・ふつう・控えめ)', () => {
     expect(bids[0].body).toMatchObject({ strategy: 'normal' })
     expect(bids[1].body).toMatchObject({ strategy: 'aggressive' })
   })
+
+  it('新しいキャラ(京都)と戦略(攻め)を両方選ぶと、両方を送り、席の表示にも両方が出る', async () => {
+    const { calls } = mockFetch({
+      'GET /auctions/123456': () => jsonResponse(200, makeRoom()),
+      'POST /auctions/123456/bids': () =>
+        jsonResponse(200, {
+          bid_id: 'b9', guest_token: 'tok-abc', nickname: 'ゆい', persona: 'kyoto', strategy: 'aggressive', cap: 8000, updated: false,
+        }),
+    })
+    renderPage(<App />, '/live/123456', signedOut)
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(/ニックネーム/), 'ゆい')
+    await user.type(screen.getByLabelText(/上限金額/), '8000')
+    await user.click(within(screen.getByRole('radiogroup', { name: '代理人のキャラ' })).getByRole('radio', { name: /京都/ }))
+    await user.click(within(screen.getByRole('radiogroup', { name: '戦略' })).getByRole('radio', { name: /攻め/ }))
+    await user.click(screen.getByRole('button', { name: 'この上限で参加する' }))
+    expect(await screen.findByText('ゆい さん(京都のはんなり女将・攻め)')).toBeInTheDocument()
+    expect(calls.find((c) => c.key === 'POST /auctions/123456/bids')?.body).toMatchObject({ persona: 'kyoto', strategy: 'aggressive' })
+  })
 })

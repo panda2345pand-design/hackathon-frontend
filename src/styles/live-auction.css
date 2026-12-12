@@ -825,10 +825,35 @@
   gap: 8px;
 }
 
-.la-strategy-chips .la-persona-chip {
+/* キャラの選び方は PersonaPicker(hero-refresh.css の .persona-pick)に移ったので、
+   戦略のボタンの形はここに持つ(もとの .la-persona-chip と同じ形) */
+.la-strategy-chip {
+  display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--nego-line-strong, rgb(31 36 33 / 0.2));
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.la-strategy-chip[aria-checked='true'] {
+  border-color: var(--nego-accent, #02765d);
+  background: var(--nego-tint, #e9f5f1);
+  box-shadow: 0 0 0 2px rgb(2 118 93 / 0.25);
+}
+
+.la-strategy-chip:focus-visible {
+  outline: 3px solid var(--nego-accent, #02765d);
+  outline-offset: 2px;
 }
 
 .la-strategy-hint {
