@@ -8,6 +8,7 @@ import {
   SegmentedControl,
   Skeleton,
   Stack,
+  Table,
   Text,
   ThemeIcon,
   Title,
@@ -168,6 +169,8 @@ function ConditionResult({ condition }: { condition: NegotiationReportCondition 
         </Text>
       </div>
 
+      {condition.paces && condition.paces.length > 0 && <PaceTable paces={condition.paces} />}
+
       <div role="group" aria-label="この数字の限界">
         <Text fw={600} size="sm">
           この数字の限界
@@ -197,6 +200,49 @@ function ConditionResult({ condition }: { condition: NegotiationReportCondition 
         </List>
       </div>
     </Stack>
+  )
+}
+
+/**
+ * 進め方(早くまとめる・バランス)ごとの違い。買い手が選ぶ規則の違いで、Gemini は金額を決めない。
+ * 「言い当てられる割合」も並べる(進め方で最低価格が漏れやすくならないことを、数字で見せる)
+ */
+function PaceTable({ paces }: { paces: NonNullable<NegotiationReportCondition['paces']> }) {
+  return (
+    <div role="group" aria-label="進め方ごとの違い">
+      <Text fw={700} size="lg" lh={1.4}>
+        進め方ごとの違い
+      </Text>
+      <Text size="sm" mt={4}>
+        買い手は交渉の前に進め方を選べます。変わるのは買い手の AI の上げ方と、最後の往復の金額の位置だけで、限度が重なれば必ず合意するのはどれも同じです。
+      </Text>
+      <Table mt="sm" fz="sm" verticalSpacing={6} horizontalSpacing="xs" className="price">
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>進め方</Table.Th>
+            <Table.Th>平均の往復</Table.Th>
+            <Table.Th>売り手:買い手</Table.Th>
+            <Table.Th>言い当てられる</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {paces.map((p) => (
+            <Table.Tr key={p.key}>
+              <Table.Td style={{ whiteSpace: 'nowrap' }}>{p.label}</Table.Td>
+              {/* 小数 2 桁:3.96 と 4.00 を、1 桁に丸めて同じ 4.0 に見せない */}
+              <Table.Td>{p.rounds_mean.toFixed(2)}</Table.Td>
+              <Table.Td>
+                {percent(p.seller_share_mean)}:{percent(1 - p.seller_share_mean)}
+              </Table.Td>
+              <Table.Td>{percent(p.guess_rate)}</Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+      <Text size="xs" c="dimmed" mt="xs">
+        「売り手:買い手」は、上限と最低価格のあいだの幅の分け方の平均。「言い当てられる」は、合意のあと買い手が最低価格を 1 回で言い当てられる割合です。
+      </Text>
+    </div>
   )
 }
 

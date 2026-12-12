@@ -416,4 +416,24 @@ describe('AutoNegotiateModal', () => {
       expect(calls.find((c) => c.key === 'POST /items/i1/auto-negotiate')?.body).toEqual({ max_price: 5800 })
     })
   })
+
+  describe('進め方', () => {
+    it('選ばなければバランス。早くまとめるを選ぶと pace を送り、結果に進め方のバッジを出す', async () => {
+      const user = userEvent.setup()
+      stubReducedMotion()
+      const { calls } = mockFetch({
+        'POST /items/i1/auto-negotiate': () => jsonResponse(200, { ...AGREED, pace: 'quick' }),
+      })
+      renderModal()
+
+      expect(await screen.findByRole('radio', { name: 'バランス' })).toBeChecked()
+      await user.click(screen.getByRole('radio', { name: '早くまとめる' }))
+      expect(screen.getByText(/相手に多めに譲ります/)).toBeInTheDocument()
+      await start(user)
+
+      expect(await screen.findByText('合意')).toBeInTheDocument()
+      expect(screen.getByLabelText('進め方:早くまとめる')).toBeInTheDocument()
+      expect(calls.find((c) => c.key === 'POST /items/i1/auto-negotiate')?.body).toEqual({ max_price: 5800, pace: 'quick' })
+    })
+  })
 })

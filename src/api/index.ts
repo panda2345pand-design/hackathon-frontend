@@ -17,6 +17,7 @@ import type {
   LikeResponse,
   NegotiateResponse,
   NegotiationPreview,
+  NegotiationPace,
   NegotiationPersona,
   NegotiationPreviewInput,
   NotificationsResponse,
@@ -79,12 +80,17 @@ export const updateMinPrice = (itemId: string, minPrice: number | null) =>
 
 /**
  * 買い手の上限を自分の AI に預けて、売り手の AI と交渉させる。結果(全往復のやりとり)が一度に返る。
- * persona は口調だけを変える。標準(または省略)のときは送らず、前と同じ body にする
+ * persona は口調だけを変える。標準(または省略)のときは送らず、前と同じ body にする。
+ * pace(進め方)は金額の規則の違い。バランス(または省略)のときは送らない
  */
-export const autoNegotiate = (itemId: string, maxPrice: number, persona?: NegotiationPersona) =>
+export const autoNegotiate = (itemId: string, maxPrice: number, persona?: NegotiationPersona, pace?: NegotiationPace) =>
   request<AutoNegotiation>(`${item(itemId)}/auto-negotiate`, {
     method: 'POST',
-    body: persona && persona !== 'standard' ? { max_price: maxPrice, persona } : { max_price: maxPrice },
+    body: {
+      max_price: maxPrice,
+      ...(persona && persona !== 'standard' ? { persona } : {}),
+      ...(pace && pace !== 'balanced' ? { pace } : {}),
+    },
   })
 
 /** 商品ページの AI 専属店員(ログインなし)。出品者にコメントしなくても、売り込みや質問の答えが返る */

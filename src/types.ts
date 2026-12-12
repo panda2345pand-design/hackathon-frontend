@@ -157,6 +157,8 @@ export interface NegotiationPreviewInput {
   list_price: number
   min_price: number
   max_price: number
+  /** 進め方。省略はバランス */
+  pace?: NegotiationPace
 }
 
 /** 規則の試し台の結果。記録しないので id などは無い。せりふはいつも定型文(source = fallback) */
@@ -194,6 +196,27 @@ export interface AutoNegotiation {
   buyer?: UserRef
   /** 買い手 AI のキャラ(せりふの口調だけに使う。金額の規則には関係しない)。古いバックエンドの応答には無い */
   persona?: string | null
+  /** 買い手が選んだ進め方。交渉したその場の応答にだけ入る(一覧ではいつも balanced。古いバックエンドの応答には無い) */
+  pace?: string | null
+}
+
+/** 進め方。買い手の AI の上げ方と、最後の往復の金額の位置の範囲が変わる(公開した規則の違い。Gemini は金額を決めない) */
+export type NegotiationPace = 'quick' | 'balanced'
+
+/** 成績表の、進め方ごとの数字(1 つの仮定の中で) */
+export interface NegotiationPaceResult {
+  key: string
+  label: string
+  /** 合意できる組のうち合意した割合 */
+  efficiency: number
+  /** 合意までの平均の往復の数 */
+  rounds_mean: number
+  /** 分け合える幅のうち、売り手が取った割合の平均 */
+  seller_share_mean: number
+  /** 買い手の得:合意額が、上限より平均で何割安いか */
+  buyer_saving_mean: number
+  /** 合意のあと、買い手が最低価格を 1 回で言い当てられる割合 */
+  guess_rate: number
 }
 
 /** 買い手 AI のキャラ。口調だけが変わり、金額は公開した規則が決める */
@@ -321,6 +344,8 @@ export interface NegotiationReportCondition {
   buyer_max_known_rate: number
   /** わざと不成立にして探る買い手が、最低価格を言い当てる割合 */
   probing: { after_1_no_deal: number; after_5_no_deals: number }
+  /** 進め方ごとの数字。2026-12-12 に増えた項目(古いバックエンドには無い) */
+  paces?: NegotiationPaceResult[]
 }
 
 /** 交渉の規則のシミュレーション(人の交渉のデータではない)。測った数字が無いときは available: false だけ */
@@ -337,7 +362,12 @@ export type NegotiationReport =
 /** どの AI が何で動いているか。negotiation は 2026-12-07 に増えた項目(古いバックエンドには無い) */
 export interface AiInfo {
   gemini: { connected: boolean; model: string }
-  negotiation?: { rule: string; simulation: NegotiationReport }
+  negotiation?: {
+    rule: string
+    simulation: NegotiationReport
+    /** 進め方の一覧(2026-12-12 に増えた項目) */
+    paces?: { key: string; label: string; description: string }[]
+  }
 }
 
 // ---- 入力 ----
