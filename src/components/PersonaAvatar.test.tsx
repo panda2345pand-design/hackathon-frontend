@@ -62,7 +62,7 @@ describe('PersonaPicker(キャラの選び方)', () => {
     await userEvent.setup().click(within(group).getByRole('radio', { name: 'のんびり猫' }))
     expect(within(group).getByRole('radio', { name: 'のんびり猫' })).toBeChecked()
     expect(within(group).getByRole('radio', { name: /標準/ })).not.toBeChecked()
-    expect(screen.getByText(/のんびり猫:「にゃあ/)).toBeInTheDocument()
+    expect(screen.getByText('「にゃあ。もうちょっと安いと、うれしいにゃ」')).toBeInTheDocument()
   })
 })
 

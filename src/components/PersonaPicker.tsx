@@ -62,7 +62,7 @@ export function PersonaPicker({
       </div>
       {selected.id !== main.id && (
         <p className="persona-pick__sample" aria-live="polite">
-          {selected.label}:{selected.sample}
+          {selected.label}:<span>{selected.sample}</span>
         </p>
       )}
     </div>
