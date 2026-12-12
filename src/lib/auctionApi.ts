@@ -6,10 +6,11 @@
  */
 import { ApiError, getAuthToken, toApiError } from '../api/client'
 import { API_URL } from '../config'
+import type { NegotiationPersona } from '../types'
 
 // ---- 型 ----
 
-export type AuctionPersona = 'standard' | 'osaka' | 'butler' | 'direct'
+export type AuctionPersona = NegotiationPersona
 export type AuctionMode = 'guest' | 'member'
 export type AuctionStatus = 'open' | 'closing' | 'closed'
 
@@ -146,14 +147,19 @@ export interface PersonaInfo {
   id: AuctionPersona
   label: string
   short: string
-  emoji: string
 }
 
 export const PERSONAS: PersonaInfo[] = [
-  { id: 'standard', label: '標準', short: 'おまかせ', emoji: '🙂' },
-  { id: 'osaka', label: '大阪のおばちゃん', short: '大阪', emoji: '🐯' },
-  { id: 'butler', label: 'ていねいな執事', short: '執事', emoji: '🎩' },
-  { id: 'direct', label: '熱血マニア', short: 'マニア', emoji: '🔥' },
+  { id: 'standard', label: '標準', short: 'おまかせ' },
+  { id: 'osaka', label: '大阪のおばちゃん', short: '大阪' },
+  { id: 'butler', label: 'ていねいな執事', short: '執事' },
+  { id: 'direct', label: '熱血マニア', short: 'マニア' },
+  { id: 'kyoto', label: '京都のはんなり女将', short: '京都' },
+  { id: 'edokko', label: '江戸っ子の大将', short: '江戸っ子' },
+  { id: 'samurai', label: '義理堅い武士', short: '武士' },
+  { id: 'gyaru', label: '元気なギャル', short: 'ギャル' },
+  { id: 'analyst', label: '冷静なアナリスト', short: 'アナリスト' },
+  { id: 'neko', label: 'のんびり猫', short: '猫' },
 ]
 
 export function personaInfo(id: string | null | undefined): PersonaInfo {

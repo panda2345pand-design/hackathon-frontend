@@ -197,7 +197,17 @@ export interface AutoNegotiation {
 }
 
 /** 買い手 AI のキャラ。口調だけが変わり、金額は公開した規則が決める */
-export type NegotiationPersona = 'standard' | 'osaka' | 'butler' | 'direct'
+export type NegotiationPersona =
+  | 'standard'
+  | 'osaka'
+  | 'butler'
+  | 'direct'
+  | 'kyoto'
+  | 'edokko'
+  | 'samurai'
+  | 'gyaru'
+  | 'analyst'
+  | 'neko'
 
 // ---- AI 専属店員 ----
 
