@@ -68,6 +68,22 @@ body {
 /* 見出しは字間を少し詰める(ランディングと同じ) */
 .mantine-Title-root {
   letter-spacing: -0.02em;
+  /* 見出しは文節の切れ目で折り返す(Chrome・Edge。ほかのブラウザは今までどおり)。行の長さもそろえる */
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+
+/* 見出し・ボタン・バッジは、日本語の「、」「。」「()」の前後の空きを詰める(palt)。
+   本文は詰めない(長い文は等幅のほうが読みやすい)。英数字の Instrument Sans には効かない */
+.mantine-Title-root,
+.mantine-Button-root,
+.mantine-Badge-root {
+  font-feature-settings: 'palt';
+}
+
+/* 本文の段落は、最後の行に 1〜2 文字だけ残る折り返しを避ける */
+p {
+  text-wrap: pretty;
 }
 
 /* ── ヘッダー ─────────────────────────────────────────────────────────────── */
@@ -120,7 +136,26 @@ body {
   color: var(--nego-accent);
   flex: none;
   height: 22px;
+  overflow: visible;
   width: 22px;
+}
+
+/* ロゴの猫の耳: マウスを乗せると 1 回だけぴくっと動く */
+.brand__ears {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .brand:hover .brand__ears {
+    animation: nego-ear-twitch 360ms var(--m-ease);
+  }
+}
+
+@keyframes nego-ear-twitch {
+  40% {
+    transform: scaleY(0.82);
+  }
 }
 
 /* ナビの文字: 面は付けず、マウスを乗せると下線が左から引かれる。今いるページは下線を出したまま */
@@ -239,7 +274,7 @@ body {
 
 /* ── ボタンの動き ─────────────────────────────────────────────────────────── */
 
-/* マウスを乗せると 1px 上がり、押すと 1px 下がって少し縮む(ランディングと同じ数字)。傾けたり光らせたりはしない */
+/* マウスを乗せると 1px 上がり、押すと 1px 下がって少し縮む。傾けたり光らせたりはしない */
 .mantine-Button-root {
   font-weight: 500;
   transition:
@@ -266,8 +301,27 @@ body {
 }
 
 .mantine-Button-root:active:not([data-disabled], [data-loading]) {
-  transform: translateY(1px) scale(0.985);
+  /* 押したことが指でもわかる縮み方(Linear・STORES のボタンと同じ 0.97) */
+  transform: translateY(1px) scale(0.97);
   transition-duration: var(--m-press);
+}
+
+/* アイコンだけのボタン(いいね・閉じる・通知)も、押すと少し縮む */
+.mantine-ActionIcon-root {
+  transition: transform var(--m-out) var(--m-ease);
+}
+
+.mantine-ActionIcon-root:active:not([data-disabled], [data-loading]) {
+  transform: scale(0.92);
+  transition-duration: var(--m-press);
+}
+
+/* スマホ(マウスがない端末)では乗せたときの浮き上がりが出ないので、商品カードは押した瞬間に少し縮める */
+@media (hover: none) {
+  .item-card:active {
+    transform: scale(0.985);
+    transition-duration: var(--m-press);
+  }
 }
 
 /* スマホの幅では左右の余白を少し詰めて、モーダルの 2 つのボタンが 1 行に並ぶようにする */
@@ -641,6 +695,33 @@ body {
   border-radius: var(--mantine-radius-md);
   box-shadow: inset 0 0 0 1px var(--nego-tint-line);
   padding: 14px 16px;
+  position: relative;
+}
+
+/* 合意の山場に押される肉球のはんこ(Nego の猫のしるし)。右上に少し傾けて押す。読み上げでは飛ばす(飾り) */
+.nego-deal-climax::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='21.5' fill='none' stroke='%2302765D' stroke-width='2.5'/%3E%3Cg fill='%2302765D'%3E%3Cpath d='M24 23c-5 0-9.5 5.2-9.5 9.2 0 2.9 2.4 4.3 5 4.3 1.8 0 3-.8 4.5-.8s2.7.8 4.5.8c2.6 0 5-1.4 5-4.3 0-4-4.5-9.2-9.5-9.2z'/%3E%3Cellipse cx='13.5' cy='20.5' rx='3' ry='3.8' transform='rotate(-18 13.5 20.5)'/%3E%3Cellipse cx='19.8' cy='14.2' rx='3' ry='3.9' transform='rotate(-6 19.8 14.2)'/%3E%3Cellipse cx='28.2' cy='14.2' rx='3' ry='3.9' transform='rotate(6 28.2 14.2)'/%3E%3Cellipse cx='34.5' cy='20.5' rx='3' ry='3.8' transform='rotate(18 34.5 20.5)'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  content: '';
+  height: 40px;
+  opacity: 0.9;
+  pointer-events: none;
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  transform: rotate(-12deg);
+  width: 40px;
+  animation: nego-paw-stamp 380ms var(--m-ease) 260ms both;
+}
+
+@keyframes nego-paw-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-12deg) scale(1.8);
+  }
+  70% {
+    opacity: 0.9;
+    transform: rotate(-12deg) scale(0.94);
+  }
 }
 
 .ng-deal__amt {
@@ -668,6 +749,9 @@ body {
 /* 吹き出しが出てくるとき、少しだけ下から浮かせる(ボタンを押した結果なので、スクロールの演出ではない) */
 .nego-bubble {
   animation: nego-bubble-in 260ms var(--m-ease) both;
+  /* 交渉のせりふは文節の切れ目で折り返す(「いかが/でしょうか」が「い/かが」と割れないように。Chrome・Edge) */
+  overflow-wrap: break-word;
+  word-break: auto-phrase;
 }
 
 @keyframes nego-bubble-in {
@@ -1002,6 +1086,7 @@ body {
 /* OS の設定で「視差効果を減らす」を選んでいる人には、動きをすべて止める(色の変化だけ残す) */
 @media (prefers-reduced-motion: reduce) {
   .mantine-Button-root,
+  .mantine-ActionIcon-root,
   .item-card,
   .onboarding-step,
   .photo-frame img,
@@ -1012,7 +1097,9 @@ body {
 
   .mantine-Button-root:hover,
   .mantine-Button-root:active,
+  .mantine-ActionIcon-root:active,
   .item-card:hover,
+  .item-card:active,
   .onboarding-step:hover,
   .item-card:hover .photo-frame img {
     transform: none !important;
@@ -1029,7 +1116,9 @@ body {
   }
 
   .nego-deal-climax,
+  .nego-deal-climax::after,
   .nego-deal-climax .ng-deal__amt,
+  .brand:hover .brand__ears,
   .ng-meter__converged::after {
     animation: none;
   }
