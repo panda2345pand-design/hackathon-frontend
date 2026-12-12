@@ -198,7 +198,7 @@ describe('レビューの指摘の直し', () => {
     expect(calls.find((c) => c.key === 'POST /auctions/123456/bids')?.body).toMatchObject({ guest_token: 'tok-first' })
   })
 
-  it('スマホ: 「上限やキャラを変える」で入れ直しても、ひとことは消えない', async () => {
+  it('スマホ: 「上限・キャラ・戦略を変える」で入れ直しても、ひとことは消えない', async () => {
     const { calls } = mockFetch({
       'GET /auctions/123456': () => jsonResponse(200, makeRoom()),
       'POST /auctions/123456/bids': () =>
@@ -210,7 +210,7 @@ describe('レビューの指摘の直し', () => {
     await user.type(screen.getByLabelText(/上限金額/), '8000')
     await user.type(screen.getByLabelText(/ひとこと/), '絶対ほしい')
     await user.click(screen.getByRole('button', { name: 'この上限で参加する' }))
-    await user.click(await screen.findByRole('button', { name: '上限やキャラを変える' }))
+    await user.click(await screen.findByRole('button', { name: '上限・キャラ・戦略を変える' }))
 
     expect(screen.getByLabelText(/ひとこと/)).toHaveValue('絶対ほしい')
     await user.click(screen.getByRole('button', { name: 'この内容で入れ直す' }))

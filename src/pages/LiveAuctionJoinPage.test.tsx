@@ -54,6 +54,7 @@ describe('LiveAuctionJoinPage(スマホの参加画面)', () => {
       nickname: 'ゆい',
       cap: 8000,
       persona: 'osaka',
+      strategy: 'normal',
       note: '絶対ほしい',
       guest_token: null,
     })

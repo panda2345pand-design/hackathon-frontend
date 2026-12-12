@@ -3,11 +3,13 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/context'
+import { AuctionWhatIf } from '../components/AuctionWhatIf'
 import { ClosingPanel, ConnectionNotice, LiveBadge, RemainingTimer, ReplayView } from '../components/LiveAuctionParts'
 import {
   type AuctionPersona,
   type AuctionResult,
   type AuctionRoom,
+  type AuctionStrategy,
   CAP_MAX,
   CAP_STEP,
   CAP_STEP_MESSAGE,
@@ -20,6 +22,8 @@ import {
   placeAuctionBid,
   priceBasis,
   saveAuctionToken,
+  STRATEGIES,
+  strategyInfo,
 } from '../lib/auctionApi'
 import { PersonaAvatar } from '../components/PersonaAvatar'
 import { PersonaPicker } from '../components/PersonaPicker'
@@ -36,6 +40,8 @@ const NOTE_MAX = 30
 interface Seat {
   nickname: string
   persona: AuctionPersona
+  /** 戦略(せりふの演出だけ)。古い backend では無い */
+  strategy?: AuctionStrategy
   cap: number | null
   /** 送ったひとこと(/me は返さないので、入れ直しで消えないようにこの端末で持つ) */
   note?: string
@@ -68,6 +74,7 @@ function BidForm({
   const [nickname, setNickname] = useState(initial?.nickname ?? '')
   const [cap, setCap] = useState<number | string>(initial?.cap ?? '')
   const [persona, setPersona] = useState<AuctionPersona>(initial?.persona ?? 'standard')
+  const [strategy, setStrategy] = useState<AuctionStrategy>(initial?.strategy ?? 'normal')
   const [note, setNote] = useState(initial?.note ?? '')
   const [errors, setErrors] = useState<FormErrors>({})
   const [sending, setSending] = useState(false)
@@ -98,12 +105,22 @@ function BidForm({
         nickname: name,
         cap: capYen,
         persona,
+        strategy,
         note: note.trim(),
         // 別のタブで先に参加していたら、その合言葉で送る(同じ人が 2 席取らないように)
         guest_token: loadAuctionToken(room.join_code) ?? token,
       })
       saveAuctionToken(room.join_code, placed.guest_token)
-      onPlaced({ nickname: placed.nickname, persona: placed.persona, cap: placed.cap, note: note.trim() }, placed.guest_token)
+      onPlaced(
+        {
+          nickname: placed.nickname,
+          persona: placed.persona,
+          strategy: placed.strategy ?? strategy,
+          cap: placed.cap,
+          note: note.trim(),
+        },
+        placed.guest_token,
+      )
     } catch (e) {
       if (e instanceof ApiError && e.code === 'invalid_cap') setErrors({ cap: CAP_STEP_MESSAGE })
       setFailure(errorMessage(e))
@@ -164,6 +181,29 @@ function BidForm({
           </div>
           <Text size="xs" c="dimmed" mt={6}>
             キャラが変えるのは口調だけ。金額は規則が決めるので、どれを選んでも損得は同じです
+          </Text>
+        </div>
+        <div>
+          <Text size="sm" fw={600} mb={6} id="strategy-label">
+            戦略
+          </Text>
+          <div className="la-persona-chips la-strategy-chips" role="radiogroup" aria-labelledby="strategy-label">
+            {STRATEGIES.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="radio"
+                aria-checked={strategy === s.id}
+                className="la-persona-chip"
+                onClick={() => setStrategy(s.id)}
+              >
+                {s.label}
+                <span className="la-strategy-hint">{s.hint}</span>
+              </button>
+            ))}
+          </div>
+          <Text size="xs" c="dimmed" mt={6}>
+            戦略が変えるのも実況の演出だけ。勝ち負けと払う額は上限だけで決まります
           </Text>
         </div>
         <TextInput
@@ -263,6 +303,11 @@ function MyResult({
   )
 }
 
+/** 自分の結果の下に出す「もし上限を別の額にしていたら」(本人の /me にだけ来る) */
+function MyWhatIf({ me }: { me: MyAuctionResult }) {
+  return me.joined && me.what_if && me.what_if.rows.length > 0 ? <AuctionWhatIf whatIf={me.what_if} /> : null
+}
+
 /**
  * スマホの参加画面(/live/:code・ログインなし・幅 400px が基準)。
  * 上限とキャラを 1 回入れるだけで、あとは AI 代理人が競る。締切のあとは大画面と同じ場面を再生し、最後に自分の結果を出す。
@@ -291,7 +336,15 @@ export function LiveAuctionJoinPage() {
     getMyAuctionResult(code, token).then(
       (res) => {
         if (cancelled || !res.joined || !res.nickname) return
-        setSeat((prev) => prev ?? { nickname: res.nickname ?? '', persona: res.persona ?? 'standard', cap: res.my_cap })
+        setSeat(
+          (prev) =>
+            prev ?? {
+              nickname: res.nickname ?? '',
+              persona: res.persona ?? 'standard',
+              strategy: res.strategy ?? 'normal',
+              cap: res.my_cap,
+            },
+        )
       },
       () => {},
     )
@@ -416,7 +469,7 @@ export function LiveAuctionJoinPage() {
                 <PersonaAvatar persona={seat.persona} size={64} className="la-seat-avatar" />
                 <div style={{ fontSize: 20, fontWeight: 800 }}>あなたの AI 代理人が席に着きました</div>
                 <p style={{ margin: '8px 0 0' }}>
-                  {seat.nickname} さん({personaInfo(seat.persona).label})
+                  {seat.nickname} さん({personaInfo(seat.persona).label}・{strategyInfo(seat.strategy).label})
                 </p>
                 {seat.cap !== null ? (
                   <p className="la-muted" style={{ margin: '4px 0 0', fontSize: 14 }}>
@@ -433,7 +486,7 @@ export function LiveAuctionJoinPage() {
                   style={{ marginTop: 14 }}
                   onClick={() => setEditing(true)}
                 >
-                  上限やキャラを変える
+                  上限・キャラ・戦略を変える
                 </button>
               </section>
             ) : (
@@ -474,6 +527,7 @@ export function LiveAuctionJoinPage() {
                 ) : null}
               </section>
             ) : null}
+            {replayDone && me && !(me.won && !celebrateClosed) ? <MyWhatIf me={me} /> : null}
             {replayDone && !canAskMe ? (
               <div className="la-card la-muted" style={{ textAlign: 'center' }}>
                 この端末からは参加していません。

@@ -817,3 +817,92 @@
 .la-lobby-list > * {
   color: var(--nego-ink, #1f2421);
 }
+
+/* ---- 戦略(攻め・ふつう・控えめ)の選択 ---- */
+.la-strategy-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.la-strategy-chips .la-persona-chip {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.la-strategy-hint {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+/* ---- 結果のあとの「もし上限を別の額にしていたら」 ---- */
+.la-whatif-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.la-whatif-lesson {
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.la-whatif-rows {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.la-whatif-row {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--la-line);
+  background: var(--la-card);
+  text-align: left;
+}
+
+.la-whatif-row[data-mine] {
+  border-color: var(--la-ink);
+}
+
+.la-whatif-cap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.la-whatif-mine {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.la-whatif-out {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.la-whatif-row[data-tone='win'] .la-whatif-out {
+  color: var(--la-emerald);
+  font-weight: 700;
+}
+
+.la-whatif-row[data-tone='lose'] .la-whatif-out,
+.la-whatif-row[data-tone='maybe'] .la-whatif-out {
+  color: var(--la-muted);
+}
+
+.la-whatif-foot {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--la-muted);
+  line-height: 1.6;
+}
