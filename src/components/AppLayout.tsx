@@ -22,6 +22,15 @@ function NegoMark() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden>
       <path fill="currentColor" d="M2.5 21.5V12a9.5 9.5 0 0 1 19 0v9.5h-6V12a3.5 3.5 0 0 0-7 0v9.5z" />
+      {/* 猫の耳(Nego の「n」のアーチに耳を 2 つ足して、猫の頭に見せる) */}
+      <path
+        className="brand__ears"
+        fill="currentColor"
+        stroke="currentColor"
+        strokeWidth={1}
+        strokeLinejoin="round"
+        d="M3.6 7.6 4.6.6l4.8 2.4zM20.4 7.6l-1-7-4.8 2.4z"
+      />
     </svg>
   )
 }
