@@ -49,13 +49,50 @@ const orNull = (value: string) => value.trim() || null
 /** サーバーがあきらめるまでの秒数(backend の STORY_GIVE_UP_SECONDS) */
 const GIVE_UP_SECONDS = 12
 
-/** AI を待つ間の表示。経った秒数と、12 秒までの棒を動かして、止まっていないことを見せる */
-function StoryWaiting() {
-  const [seconds, setSeconds] = useState(0)
+/** 画面の側で打ち切るまでの時間。サーバーは 12 秒で答えを並べた返事を返すので、通信の遅れ(起動直後など)の余裕を 6 秒足す。
+ * テストで短くできるように、書きかえられる入れ物にしておく */
+export const STORY_TIMING = { clientGiveUpMs: (GIVE_UP_SECONDS + 6) * 1000 }
+
+// 画面の側で打ち切ったときに答えを並べる前に、金額・連絡先を伏せる(サーバーの mask より粗く、安全な側に倒す:
+// 3 桁以上の数字は全部「(金額)」にする)。サーバーに届かなかったので、サーバーの検査は通っていない
+const CONTACT_PATTERN =
+  /[\w.+-]+@[\w-]+\.[\w.]+|https?:\/\/\S+|www\.\S+|@[A-Za-z0-9_.]{2,}|\(?0\d{1,4}\)?[\s\-ー−]?\d{1,4}[\s\-ー−]?\d{3,4}/g
+const MONEY_PATTERN = /[¥$]\s*\d[\d,.]*\s*[万千]?|\d[\d,.]*\s*[万千]?\s*(?:円|ドル)|\d[\d,.]*\s*[万千]|\d{3,}|[一二三四五六七八九十百千万]+円/g
+
+function maskLocally(text: string): { text: string; money: boolean; contact: boolean } {
+  const normalized = text.normalize('NFKC')
+  const noContact = normalized.replace(CONTACT_PATTERN, '(連絡先)')
+  const masked = noContact.replace(MONEY_PATTERN, '(金額)')
+  return { text: masked, contact: noContact !== normalized, money: masked !== noContact }
+}
+
+/** 画面の側で打ち切ったときの返事。答え(伏せた後)を「label:答え」で並べるだけ(サーバーの fallback と同じ形) */
+function localFallback(answers: StoryAnswer[]): StoryResponse {
+  const masked = answers.map((a) => ({ id: a.id, ...maskLocally(a.text) }))
+  const sentences: StorySentence[] = masked.map((a) => ({ text: `${storyLabel(a.id)}:${a.text}`, from: [a.id] }))
+  return {
+    sentences,
+    story: sentences.map((s) => `・${s.text}`).join('\n'),
+    follow_up: null,
+    follow_ups: [],
+    dropped: 0,
+    excluded_money: masked.some((a) => a.money),
+    excluded_contact: masked.some((a) => a.contact),
+    source: 'fallback',
+  }
+}
+
+/** AI を待つ間の表示。経った秒数と、12 秒までの棒を動かして、止まっていないことを見せる。
+ * 窓を閉じている間(active=false)は数えない。秒数は始めた時刻から出すので、開き直すと経った秒数から続く */
+function StoryWaiting({ since, active }: { since: number; active: boolean }) {
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const timer = window.setInterval(() => setSeconds((s) => s + 1), 1000)
+    if (!active) return
+    setNow(Date.now())
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [active])
+  const seconds = Math.max(0, Math.floor((now - since) / 1000))
   return (
     <Stack gap={4} role="status" aria-live="polite">
       <Text size="sm" c="dimmed">
@@ -69,7 +106,9 @@ function StoryWaiting() {
       />
       {seconds >= 8 && (
         <Text size="xs" c="dimmed">
-          混み合っています。{GIVE_UP_SECONDS} 秒を過ぎたら、答えをそのまま並べて先に進めます
+          {seconds < GIVE_UP_SECONDS
+            ? `混み合っています。${GIVE_UP_SECONDS} 秒を過ぎたら、答えをそのまま並べて先に進めます`
+            : 'まもなく、答えをそのまま並べて先に進めます'}
         </Text>
       )}
     </Stack>
@@ -83,6 +122,10 @@ function InterviewBody({ opened, onClose, item, description, onApply }: StoryInt
   const [followUps, setFollowUps] = useState<StoryFollowUp[] | null>(null)
   const [extraSent, setExtraSent] = useState(false)
   const [loading, setLoading] = useState(false)
+  /** 待ち始めた時刻(待っていないときは null) */
+  const [loadingSince, setLoadingSince] = useState<number | null>(null)
+  /** 画面の側で打ち切って、答えを並べたか */
+  const [timedOut, setTimedOut] = useState(false)
   const [result, setResult] = useState<StoryResponse | null>(null)
   const [sentences, setSentences] = useState<StorySentence[]>([])
   const [active, setActive] = useState<number | null>(null)
@@ -109,8 +152,13 @@ function InterviewBody({ opened, onClose, item, description, onApply }: StoryInt
     for (const id of extras) sent.push({ id, text: answers[id].trim() })
     const includeExtra = extras.length > 0
     setLoading(true)
+    setLoadingSince(Date.now())
+    setTimedOut(false)
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), STORY_TIMING.clientGiveUpMs)
     try {
-      const res = await aiStory({
+      const res = await aiStory(
+        {
         title: item.title.trim(),
         category: orNull(item.category),
         condition: orNull(item.condition),
@@ -118,7 +166,9 @@ function InterviewBody({ opened, onClose, item, description, onApply }: StoryInt
         answers: sent,
         extra_question: extras.includes('extra') ? (followUps?.[0]?.text ?? null) : null,
         extra_question2: extras.includes('extra2') ? (followUps?.[1]?.text ?? null) : null,
-      })
+        },
+        controller.signal,
+      )
       setResult(res)
       setSentences(res.sentences)
       setActive(null)
@@ -130,10 +180,22 @@ function InterviewBody({ opened, onClose, item, description, onApply }: StoryInt
         if (ups.length > 0) setFollowUps(ups.slice(0, 2))
       }
     } catch (error) {
-      // 答えは消さない(もう一度押せる)
-      notifyError(error, '文を作れませんでした')
+      if (controller.signal.aborted) {
+        // サーバーの打ち切り(12 秒)+余裕を過ぎても返らなかった。画面の約束どおり、答えをそのまま並べる
+        const res = localFallback(sent)
+        setResult(res)
+        setSentences(res.sentences)
+        setActive(null)
+        setTooLong(false)
+        setTimedOut(true)
+      } else {
+        // 答えは消さない(もう一度押せる)
+        notifyError(error, '文を作れませんでした')
+      }
     } finally {
+      window.clearTimeout(timer)
       setLoading(false)
+      setLoadingSince(null)
     }
   }
 
@@ -244,7 +306,7 @@ function InterviewBody({ opened, onClose, item, description, onApply }: StoryInt
           答えから文にする
         </Button>
       </Group>
-      {loading && <StoryWaiting />}
+      {loading && loadingSince !== null && <StoryWaiting since={loadingSince} active={opened} />}
 
       {result && (
         <Stack gap="sm" aria-label="AI がまとめた文" role="region">
@@ -258,7 +320,9 @@ function InterviewBody({ opened, onClose, item, description, onApply }: StoryInt
               <AiSourceBadge source={result.source} />
               {result.source === 'fallback' && (
                 <Text size="sm" c="dimmed">
-                  AI につながらなかったため、答えをそのまま並べました
+                  {timedOut
+                    ? 'AI が時間内に返らなかったため、答えをそのまま並べました。もう一度まとめることもできます'
+                    : 'AI につながらなかったため、答えをそのまま並べました'}
                 </Text>
               )}
             </Group>

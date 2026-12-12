@@ -64,8 +64,8 @@ export interface StoryResponse {
   source: AiSource
 }
 
-export function aiStory(body: StoryRequest): Promise<StoryResponse> {
-  return request<StoryResponse>('/ai/story', { method: 'POST', body })
+export function aiStory(body: StoryRequest, signal?: AbortSignal): Promise<StoryResponse> {
+  return request<StoryResponse>('/ai/story', { method: 'POST', body, signal })
 }
 
 export interface AppraisedItem {
