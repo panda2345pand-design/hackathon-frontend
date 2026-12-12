@@ -10,6 +10,7 @@ import {
 } from '../lib/auctionApi'
 import { formatPrice } from '../lib/format'
 import { qrSvg } from '../lib/qrSvg'
+import { PersonaAvatar } from './PersonaAvatar'
 
 /** 参加用 URL の QR コード(外部ライブラリなし・src/lib/qrSvg.ts で作る) */
 export function LiveQrCode({ url, className }: { url: string; className?: string }) {
@@ -52,7 +53,7 @@ export function PersonaBadge({ persona }: { persona: string | null | undefined }
   const info = personaInfo(persona)
   return (
     <span className="la-badge" data-persona={info.id}>
-      {info.emoji} {info.label}
+      {info.label}
     </span>
   )
 }
@@ -77,9 +78,7 @@ export function AgentCard({
   return (
     <div className="la-agent" data-state={state} data-demo={participant.is_demo_bot ? 'true' : 'false'} data-testid="agent-card">
       <div className="la-agent-head">
-        <span className="la-agent-emoji" aria-hidden="true">
-          {info.emoji}
-        </span>
+        <PersonaAvatar persona={info.id} size={40} className="la-agent-avatar" />
         <div style={{ minWidth: 0 }}>
           <div className="la-agent-name">{participant.nickname}</div>
           <PersonaBadge persona={participant.persona} />
@@ -209,7 +208,10 @@ export function SoldBanner({ result, compact = false }: { result: AuctionResult;
         {formatPrice(result.final_price)}
       </div>
       <div style={{ marginTop: 8, fontSize: compact ? 16 : 24, fontWeight: 700 }}>
-        {info.emoji} {result.winner_nickname} さん({info.label})の AI 代理人
+        <span className="la-winner">
+          <PersonaAvatar persona={info.id} size={compact ? 32 : 48} />
+          {result.winner_nickname} さん({info.label})の AI 代理人
+        </span>
       </div>
       <p style={{ margin: '10px 0 0', fontSize: compact ? 14 : 18, fontWeight: 700 }}>
         {priceBasisText(result)}

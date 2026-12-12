@@ -1,6 +1,7 @@
 import { Stack } from '@mantine/core'
 import { formatPrice } from '../lib/format'
 import type { NegotiationRound } from '../types'
+import { PersonaAvatar } from './PersonaAvatar'
 
 type Side = 'buyer' | 'seller'
 
@@ -23,6 +24,8 @@ interface NegotiationTranscriptProps {
   visibleCount?: number
   /** 吹き出しの主の呼び名を差しかえる(規則の試し台のように、見ている人がどちらの席でもないとき) */
   names?: Record<Side, string>
+  /** 吹き出しの主のキャラ(買い手 AI のキャラなど)。渡した側には、AI のマークの代わりにキャラの顔を出す。口調だけの情報で、金額には関係しない */
+  personas?: Partial<Record<Side, string | null | undefined>>
 }
 
 const NAMES: Record<Side, Record<Side, string>> = {
@@ -57,7 +60,7 @@ function toBubbles(rounds: NegotiationRound[]) {
  * - 「1 往復目」の区切り = 線を引かず、中央に小さな文字だけ
  * - 最後(4 往復目)で合意した記録には、その下に同じ小さな文字で「最後の往復の金額は規則が決めました」と添える
  */
-export function NegotiationTranscript({ rounds, viewer, visibleCount, names }: NegotiationTranscriptProps) {
+export function NegotiationTranscript({ rounds, viewer, visibleCount, names, personas }: NegotiationTranscriptProps) {
   const bubbles = toBubbles(rounds).slice(0, visibleCount ?? Number.POSITIVE_INFINITY)
 
   return (
@@ -65,9 +68,18 @@ export function NegotiationTranscript({ rounds, viewer, visibleCount, names }: N
       {bubbles.map((bubble) => {
         const mine = bubble.side === viewer
         const who = (names ?? NAMES[viewer])[bubble.side]
+        const persona = personas?.[bubble.side]
+        const hasPersona = persona !== undefined
         const body = (
           <div style={{ minWidth: 0 }}>
-            <span className="ng-who">{who}</span>
+            {mine && hasPersona ? (
+              <span className="ng-who ng-who--persona">
+                <PersonaAvatar persona={persona} size={28} />
+                {who}
+              </span>
+            ) : (
+              <span className="ng-who">{who}</span>
+            )}
             <span className="ng-amt price">{formatPrice(bubble.amount)}</span>
             {bubble.message && <span className="ng-text">{bubble.message}</span>}
           </div>
@@ -80,7 +92,7 @@ export function NegotiationTranscript({ rounds, viewer, visibleCount, names }: N
               role="group"
               aria-label={`${bubble.round} 往復目・${who}:${formatPrice(bubble.amount)}`}
             >
-              {!mine && <span className="ng-agent" aria-hidden />}
+              {!mine && (hasPersona ? <PersonaAvatar persona={persona} size={28} /> : <span className="ng-agent" aria-hidden />)}
               {body}
             </div>
             {'ruleNote' in bubble && bubble.ruleNote && (

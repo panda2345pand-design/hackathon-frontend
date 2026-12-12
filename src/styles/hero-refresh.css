@@ -475,6 +475,105 @@ body {
   align-self: flex-start;
 }
 
+/* キャラの選び方(1 対 1 の交渉とライブ競りで共通)。標準をいちばん大きく、ほかは横に並べた小さなカード */
+.persona-pick {
+  min-width: 0;
+}
+
+.persona-pick__main,
+.persona-pick__mini {
+  background: #fff;
+  border: 1.5px solid var(--nego-line-strong);
+  cursor: pointer;
+  position: relative;
+  transition:
+    border-color var(--m-in) var(--m-ease),
+    background var(--m-in) var(--m-ease);
+}
+
+.persona-pick__main {
+  align-items: center;
+  border-radius: 16px;
+  display: flex;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 14px;
+}
+
+.persona-pick__main-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.persona-pick__main-label {
+  font-size: var(--mantine-font-size-md);
+  font-weight: 700;
+}
+
+.persona-pick__main-sample {
+  color: var(--nego-muted);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.persona-pick__others-title {
+  color: var(--nego-muted);
+  font-size: var(--mantine-font-size-xs);
+  margin: 10px 0 6px;
+}
+
+.persona-pick__row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 3px 3px 6px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.persona-pick__mini {
+  align-items: center;
+  border-radius: 14px;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  font-size: 11px;
+  font-weight: 600;
+  gap: 4px;
+  line-height: 1.3;
+  padding: 8px 4px;
+  scroll-snap-align: start;
+  text-align: center;
+  width: 108px;
+}
+
+.persona-pick__main[data-checked='true'],
+.persona-pick__mini[data-checked='true'] {
+  background: var(--nego-tint);
+  border-color: var(--nego-accent);
+  box-shadow: 0 0 0 2px rgb(2 118 93 / 0.25);
+}
+
+.persona-pick__main:has(input:focus-visible),
+.persona-pick__mini:has(input:focus-visible) {
+  outline: 3px solid var(--nego-accent);
+  outline-offset: 2px;
+}
+
+.persona-pick__sample {
+  color: var(--nego-accent-text);
+  font-size: var(--mantine-font-size-xs);
+  margin: 6px 0 0;
+}
+
+/* 吹き出しの主の名前の前に置くキャラの顔 */
+.ng-who--persona {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
 /* ── 動きを減らす設定の人には、点滅と浮き上がりを止める ─────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {

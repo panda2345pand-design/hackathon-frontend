@@ -356,13 +356,13 @@ describe('AutoNegotiateModal', () => {
   })
 
   describe('買い手 AI のキャラ選び', () => {
-    it('4 つのキャラが選べ、はじめは「標準」。どれでも金額は規則が決めると書いてある', async () => {
+    it('10 のキャラが選べ、はじめは「標準」。どれでも金額は規則が決めると書いてある', async () => {
       mockFetch({})
       renderModal()
 
       const group = await screen.findByRole('group', { name: 'あなたの AI のキャラ' })
       const radios = within(group).getAllByRole('radio')
-      expect(radios).toHaveLength(4)
+      expect(radios).toHaveLength(10)
       expect(within(group).getByRole('radio', { name: /標準/ })).toBeChecked()
       expect(within(group).getByRole('radio', { name: /大阪のおばちゃん/ })).not.toBeChecked()
       expect(within(group).getByRole('radio', { name: /ていねいな執事/ })).toBeInTheDocument()

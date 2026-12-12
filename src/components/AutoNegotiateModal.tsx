@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Chip, Group, Modal, NumberInput, Skeleton, Stack, Text } from '@mantine/core'
+import { Alert, Badge, Button, Group, Modal, NumberInput, Skeleton, Stack, Text } from '@mantine/core'
 import { IconArrowsExchange, IconScale, IconSparkles } from '@tabler/icons-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { ApiError, autoNegotiate } from '../api'
@@ -6,7 +6,9 @@ import { errorMessage } from '../lib/errors'
 import { formatPrice, parseYen } from '../lib/format'
 import { prefersReducedMotion } from '../lib/motion'
 import { bubbleCount, defaultMaxPrice } from '../lib/negotiation'
-import { DEFAULT_PERSONA, PERSONAS, isPersona, personaInfo } from '../lib/personas'
+import { DEFAULT_PERSONA, personaInfo } from '../lib/personas'
+import { PersonaAvatar } from './PersonaAvatar'
+import { PersonaPicker } from './PersonaPicker'
 import type { AutoNegotiation, ItemDetail, NegotiationPersona, PriceEstimate } from '../types'
 import { AiSourceBadge } from './AiSourceBadge'
 import { BuyerGainBar } from './BuyerGainBar'
@@ -94,8 +96,14 @@ function Sides() {
 function PersonaBadge({ persona }: { persona: string | null | undefined }) {
   const info = personaInfo(persona)
   return (
-    <Badge variant="light" size="md" className="persona-badge" aria-label={`あなたの AI のキャラ:${info.label}`}>
-      {info.emoji} あなたの AI:{info.label}
+    <Badge
+      variant="light"
+      size="lg"
+      className="persona-badge"
+      aria-label={`あなたの AI のキャラ:${info.label}`}
+      leftSection={<PersonaAvatar persona={info.id} size={20} />}
+    >
+      あなたの AI:{info.label}
     </Badge>
   )
 }
@@ -259,22 +267,7 @@ export function AutoNegotiateModal({
                 <Text component="legend" size="sm" fw={500} mb={6}>
                   あなたの AI のキャラ
                 </Text>
-                <Chip.Group
-                  multiple={false}
-                  value={persona}
-                  onChange={(value) => setPersona(isPersona(value) ? value : DEFAULT_PERSONA)}
-                >
-                  <div className="persona-picker__chips">
-                    {PERSONAS.map((p) => (
-                      <Chip key={p.id} value={p.id} variant="outline" radius="xl" size="sm">
-                        {p.emoji} {p.label}
-                      </Chip>
-                    ))}
-                  </div>
-                </Chip.Group>
-                <Text size="xs" c="dimmed" mt={6}>
-                  {personaInfo(persona).sample}
-                </Text>
+                <PersonaPicker value={persona} onChange={setPersona} />
                 {/* キャラで得や損が出ると思われないように、選ぶ場所のすぐ下に書く */}
                 <Text size="xs" fw={500} mt={8} className="persona-picker__fair">
                   <IconScale size={14} aria-hidden />
@@ -346,7 +339,12 @@ export function AutoNegotiateModal({
               labels={{ buyer: 'あなた側', seller: '出品者側' }}
             />
 
-            <NegotiationTranscript rounds={result.rounds} viewer="buyer" visibleCount={visible} />
+            <NegotiationTranscript
+              rounds={result.rounds}
+              viewer="buyer"
+              visibleCount={visible}
+              personas={{ buyer: result.persona ?? persona }}
+            />
 
             {playing && (
               <Group justify="center">

@@ -16,12 +16,13 @@ import {
   loadAuctionToken,
   type MyAuctionResult,
   participantsLabel,
-  PERSONAS,
   personaInfo,
   placeAuctionBid,
   priceBasis,
   saveAuctionToken,
 } from '../lib/auctionApi'
+import { PersonaAvatar } from '../components/PersonaAvatar'
+import { PersonaPicker } from '../components/PersonaPicker'
 import { errorMessage } from '../lib/errors'
 import { formatPrice, parseYen } from '../lib/format'
 import { acceptingEntries, secondsLeft, UNSTABLE_MESSAGE, useLiveAuction, useStageClock } from '../lib/useLiveAuction'
@@ -158,22 +159,8 @@ function BidForm({
           <Text size="sm" fw={600} mb={6} id="persona-label">
             代理人のキャラ
           </Text>
-          <div className="la-persona-chips" role="radiogroup" aria-labelledby="persona-label">
-            {PERSONAS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                role="radio"
-                aria-checked={persona === p.id}
-                className="la-persona-chip"
-                onClick={() => setPersona(p.id)}
-              >
-                <span aria-hidden="true" style={{ fontSize: 20 }}>
-                  {p.emoji}
-                </span>
-                {p.label}
-              </button>
-            ))}
+          <div role="radiogroup" aria-labelledby="persona-label">
+            <PersonaPicker value={persona} onChange={setPersona} name="auction-persona" />
           </div>
           <Text size="xs" c="dimmed" mt={6}>
             キャラが変えるのは口調だけ。金額は規則が決めるので、どれを選んでも損得は同じです
@@ -426,9 +413,7 @@ export function LiveAuctionJoinPage() {
               </div>
             ) : seat && !editing ? (
               <section className="la-card" aria-label="あなたの AI 代理人" style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 40 }} aria-hidden="true">
-                  {personaInfo(seat.persona).emoji}
-                </div>
+                <PersonaAvatar persona={seat.persona} size={64} className="la-seat-avatar" />
                 <div style={{ fontSize: 20, fontWeight: 800 }}>あなたの AI 代理人が席に着きました</div>
                 <p style={{ margin: '8px 0 0' }}>
                   {seat.nickname} さん({personaInfo(seat.persona).label})

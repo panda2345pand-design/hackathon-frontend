@@ -219,7 +219,7 @@ export function SellerNegotiationPanel({ item, onItemChanged }: SellerNegotiatio
                   </Accordion.Control>
                   <Accordion.Panel>
                     <Stack gap="sm">
-                      <NegotiationTranscript rounds={record.rounds} viewer="seller" />
+                      <NegotiationTranscript rounds={record.rounds} viewer="seller" personas={{ buyer: record.persona }} />
                       <Text size="xs" c="dimmed">
                         {record.rule}
                       </Text>
