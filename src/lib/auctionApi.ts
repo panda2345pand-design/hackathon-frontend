@@ -11,6 +11,8 @@ import { API_URL } from '../config'
 
 export type AuctionPersona = 'standard' | 'osaka' | 'butler' | 'direct'
 export type AuctionMode = 'guest' | 'member'
+/** 戦略(攻め・ふつう・控えめ)。せりふの口調と演出だけに使い、金額・勝ち負けには使わない */
+export type AuctionStrategy = 'aggressive' | 'normal' | 'cautious'
 export type AuctionStatus = 'open' | 'closing' | 'closed'
 
 export interface CreateAuctionInput {
@@ -112,6 +114,7 @@ export interface PlaceBidInput {
   nickname: string
   cap: number
   persona: AuctionPersona
+  strategy: AuctionStrategy
   note: string
   guest_token: string | null
 }
@@ -121,8 +124,31 @@ export interface PlacedBid {
   guest_token: string
   nickname: string
   persona: AuctionPersona
+  /** 古い backend は返さない */
+  strategy?: AuctionStrategy
   cap: number
   updated: boolean
+}
+
+/**
+ * 「もし上限を cap にしていたら」の 1 行(本人の /me にだけ来る)。
+ * win = 勝ち・pay を払う / lose = 負け・払いなし / tie = 同額(先に入れた人が勝ち)/
+ * unknown = 勝った人の上限・最低落札価格(どちらも非公開)しだい。勝てたら pay〜pay_max を払う
+ */
+export interface WhatIfRow {
+  cap: number
+  kind: 'win' | 'lose' | 'tie' | 'unknown'
+  pay: number | null
+  pay_max: number | null
+  is_mine: boolean
+}
+
+export interface WhatIf {
+  my_cap: number
+  won: boolean
+  sold: boolean
+  final_price: number | null
+  rows: WhatIfRow[]
 }
 
 export interface MyAuctionResult {
@@ -130,6 +156,8 @@ export interface MyAuctionResult {
   bid_id: string | null
   nickname: string | null
   persona: AuctionPersona | null
+  /** 古い backend は返さない */
+  strategy?: AuctionStrategy | null
   my_cap: number | null
   status: AuctionStatus
   won: boolean | null
@@ -138,6 +166,8 @@ export interface MyAuctionResult {
   dropped_at_price: number | null
   can_purchase: boolean
   item_id: string | null
+  /** 締めたあとだけ。古い backend は返さない */
+  what_if?: WhatIf | null
 }
 
 // ---- キャラ(BE と同じ ID。金額の計算には使わず、せりふの口調だけに使う) ----
@@ -158,6 +188,24 @@ export const PERSONAS: PersonaInfo[] = [
 
 export function personaInfo(id: string | null | undefined): PersonaInfo {
   return PERSONAS.find((p) => p.id === id) ?? PERSONAS[0]
+}
+
+// ---- 戦略(BE と同じ ID。キャラとは別の項目で、せりふの演出だけを変える) ----
+
+export interface StrategyInfo {
+  id: AuctionStrategy
+  label: string
+  hint: string
+}
+
+export const STRATEGIES: StrategyInfo[] = [
+  { id: 'aggressive', label: '攻め', hint: '序盤から強気の実況' },
+  { id: 'normal', label: 'ふつう', hint: '自然体' },
+  { id: 'cautious', label: '控えめ', hint: '手の内を見せない' },
+]
+
+export function strategyInfo(id: string | null | undefined): StrategyInfo {
+  return STRATEGIES.find((s) => s.id === id) ?? STRATEGIES[1]
 }
 
 // ---- 参加の合言葉(guest_token)の保存 ----
