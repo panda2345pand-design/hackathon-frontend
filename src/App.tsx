@@ -21,6 +21,8 @@ const LiveAuctionJoinPage = lazy(() => import('./pages/LiveAuctionJoinPage').the
 const LiveAuctionScreenPage = lazy(() =>
   import('./pages/LiveAuctionScreenPage').then((m) => ({ default: m.LiveAuctionScreenPage })),
 )
+const GenrePage = lazy(() => import('./features/genres/GenrePages').then((m) => ({ default: m.GenrePage })))
+const FeaturePage = lazy(() => import('./features/genres/GenrePages').then((m) => ({ default: m.FeaturePage })))
 const SellPage = lazy(() => import('./pages/SellPage').then((m) => ({ default: m.SellPage })))
 
 /** ページの JS を読み込んでいるあいだの表示。ヘッダー(AppLayout)は出したまま、中身だけ待つ */
@@ -44,6 +46,9 @@ function App() {
         <Route path="sell" element={<RequireAuth>{page(<SellPage />)}</RequireAuth>} />
         <Route path="me" element={<RequireAuth>{page(<MyPage />)}</RequireAuth>} />
         <Route path="about-ai" element={page(<AboutAiPage />)} />
+        {/* ジャンル特集と期間限定の特集。ログインなしで見られる */}
+        <Route path="genres/:slug" element={page(<GenrePage />)} />
+        <Route path="features/:id" element={page(<FeaturePage />)} />
         {/* 規則の試し台。ログインなしで開ける(RequireAuth で包まない) */}
         <Route path="playground" element={page(<PlaygroundPage />)} />
         {/* AI ライブ競りの入口。一覧と番号での参加はログインなし、開催はページの中でログインを求める */}

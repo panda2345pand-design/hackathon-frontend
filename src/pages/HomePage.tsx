@@ -22,6 +22,7 @@ import { EmptyState, ErrorState } from '../components/EmptyState'
 import { HeroBanner } from '../components/HeroBanner'
 import { ItemGrid, ItemGridSkeleton } from '../components/ItemGrid'
 import { OnboardingCard } from '../components/OnboardingCard'
+import { GenreShelf } from '../features/genres/GenreShelf'
 import { PAGE_SIZE } from '../config'
 import { notifyError } from '../lib/errors'
 import { formatCount } from '../lib/format'
@@ -172,6 +173,8 @@ export function HomePage() {
       <HeroBanner />
 
       <OnboardingCard negotiableItemId={negotiableItemId} />
+
+      <GenreShelf />
 
       <div>
         <Title order={2} size="h2">
