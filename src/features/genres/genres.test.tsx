@@ -102,7 +102,8 @@ describe('ジャンル特集', () => {
   })
 
   it('流行の特集:出典が取れなかった回は、説明の文を出さずに「出典が取れませんでした」と書く', async () => {
-    const unsourced = { ...TREND, lead: '', sources: [], search_entry_html: '<div>候補</div>' }
+    // バックエンドが説明を消し忘れても(lead が残っていても)、出典が無ければ画面に出さない
+    const unsourced = { ...TREND, sources: [], search_entry_html: '<div>候補</div>' }
     mockFetch({ 'GET /features/trend-20261212-0/items': () => jsonResponse(200, { items: [], total: 0, feature: unsourced }) })
     renderPage(
       <Routes>

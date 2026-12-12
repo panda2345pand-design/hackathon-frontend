@@ -7,7 +7,7 @@ import { useApi } from '../../lib/useApi'
 import { getGenres } from './api'
 import { GenreArt } from './GenreArt'
 import { GENRES } from './genreThemes'
-import { periodText } from './period'
+import { periodText, shownLead } from './period'
 import './genres.css'
 
 /** ホームの特集の入口。期間限定の特集を先に(赤い帯で目立たせて)、その下に常設の 10 ジャンル */
@@ -64,9 +64,9 @@ export function GenreShelf() {
                   <Text fw={800} size="lg" lh={1.3}>
                     {f.title}
                   </Text>
-                  {f.lead && (
+                  {shownLead(f) && (
                     <Text size="sm" c="#5f5247" lineClamp={2}>
-                      {f.lead}
+                      {shownLead(f)}
                     </Text>
                   )}
                   {f.count !== undefined && (

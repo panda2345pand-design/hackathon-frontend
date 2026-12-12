@@ -12,7 +12,7 @@ import { useApi } from '../../lib/useApi'
 import { type GenreItem, type LimitedFeature, getFeatureItems, getGenreItems } from './api'
 import { GenreArt } from './GenreArt'
 import { GENRES, findGenre } from './genreThemes'
-import { periodText, reasonText } from './period'
+import { periodText, reasonText, shownLead } from './period'
 import './genres.css'
 
 /** 1 回に読む件数 */
@@ -259,9 +259,9 @@ export function FeaturePage() {
               <Title order={1} mt="sm" size="clamp(26px, 6vw, 40px)" lh={1.25}>
                 {feature.title}
               </Title>
-              {feature.lead && (
+              {shownLead(feature) && (
                 <Text mt="xs" size="lg" maw={600}>
-                  {feature.lead}
+                  {shownLead(feature)}
                 </Text>
               )}
             </div>

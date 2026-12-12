@@ -27,3 +27,8 @@ export function reasonText(r: GenreReason): string {
       return `商品名か説明に「${r.word}」`
   }
 }
+
+/** 画面に出す説明の文。流行の特集で出典が 1 つも無いときは、事実の言い切りになるので出さない(バックエンドでも消しているが、念のため画面でも止める) */
+export function shownLead(f: Pick<LimitedFeature, 'kind' | 'lead' | 'sources'>): string {
+  return f.kind === 'trend' && f.sources.length === 0 ? '' : f.lead
+}
