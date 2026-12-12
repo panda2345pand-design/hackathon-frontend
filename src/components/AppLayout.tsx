@@ -9,12 +9,12 @@ import { NotificationBell } from './NotificationBell'
 import '../styles/hero-refresh.css'
 
 const NAV = [
-  { to: '/', label: 'さがす', end: true, live: false },
-  // AI ライブ競り(受付 60〜120 秒、締切のあと AI 代理人が競り合う)。赤い点で「いまやっている」感じを出す
-  { to: '/live/new', label: 'ライブ競り', end: false, live: true },
-  { to: '/sell', label: '出品する', end: false, live: false },
-  { to: '/me', label: 'マイページ', end: false, live: false },
-  { to: '/about-ai', label: 'AI のしくみ', end: false, live: false },
+  { to: '/', label: 'さがす', end: true },
+  // AI ライブ競り(受付 60〜120 秒、締切のあと AI 代理人が競り合う)。項目は残し、目立たせる赤い点は付けない(2026-12-12 の決定)
+  { to: '/live/new', label: 'ライブ競り', end: false },
+  { to: '/sell', label: '出品する', end: false },
+  { to: '/me', label: 'マイページ', end: false },
+  { to: '/about-ai', label: 'AI のしくみ', end: false },
 ] as const
 
 /** Nego のマーク(アーチの形)。ランディングページのロゴと同じ図形なので、同じ製品だと分かる */
@@ -40,7 +40,6 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     <>
       {NAV.map((link) => (
         <NavLink key={link.to} to={link.to} end={link.end} className="nav-link" onClick={onNavigate}>
-          {link.live && <span className="live-dot live-dot--nav" aria-hidden />}
           {link.label}
         </NavLink>
       ))}

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { jsonResponse, mockFetch, renderPage } from '../test/helpers'
@@ -62,12 +62,14 @@ describe('HomePage', () => {
     expect(sent).not.toContain('家電・ゲーム')
   })
 
-  it('トップのヒーローに大見出しと 2 つの入口(ライブ競り・ログイン不要の AI 交渉)を出す', async () => {
+  it('トップのヒーローに大見出しと、ログイン不要の AI 交渉の入口 1 つを出す(ライブ競りの入口は出さない)', async () => {
     mockHome([])
     renderPage(<HomePage />)
 
     expect(screen.getByRole('heading', { level: 1, name: /値段の交渉は、\s*AI どうしで。/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '🔴 AI ライブ競りに参加・開催' })).toHaveAttribute('href', '/live/new')
+    const hero = screen.getByRole('region', { name: /値段の交渉は/ })
+    expect(within(hero).getAllByRole('link')).toHaveLength(1)
+    expect(within(hero).queryByRole('link', { name: /ライブ競り/ })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'AI 交渉を今すぐ見る(ログイン不要)' })).toHaveAttribute(
       'href',
       '/playground?autoplay=1',
