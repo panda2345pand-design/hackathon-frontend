@@ -365,4 +365,31 @@ describe('StoryInterview', () => {
       vi.unstubAllGlobals()
     }
   })
+
+  it('AI を待つ間は、経った秒数と棒を出して進んでいることを見せる', async () => {
+    const user = userEvent.setup()
+    let release: (r: Response) => void = () => {}
+    mockFetch({ 'POST /ai/story': () => new Promise<Response>((resolve) => (release = resolve)) as unknown as Response })
+    renderInterview()
+    await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
+    await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+    const status = await screen.findByText(/AI が答えを読んで、紹介文と深掘りの質問を書いています… 0 秒/)
+    expect(status).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'AI の文づくりの経過' })).toBeInTheDocument()
+    await screen.findByText(/書いています… 1 秒/, undefined, { timeout: 2500 })
+    release(jsonResponse(200, GEMINI))
+    await waitFor(() => expect(screen.queryByText(/書いています…/)).not.toBeInTheDocument())
+  })
+
+  it('音声入力の説明は、声がブラウザの音声認識(Chrome では Google)に渡ることを隠さない', async () => {
+    vi.stubGlobal('webkitSpeechRecognition', class {})
+    try {
+      mockFetch({})
+      renderInterview()
+      expect(await screen.findByText(/話した声は、ブラウザの音声認識\(Chrome では Google\)で文字にします。Nego は声を保存しません/)).toBeInTheDocument()
+      expect(screen.queryByText(/送らず|端末の中だけ/)).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })

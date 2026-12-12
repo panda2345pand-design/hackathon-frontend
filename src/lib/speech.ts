@@ -1,5 +1,6 @@
 // ブラウザの音声入力(Web Speech API)。使えるかどうかと、1 回分の聞き取り。
-// 録音はこのアプリに送らず、保存もしない。文字にする処理はブラウザが行う(Chrome は Google の音声認識に送る)。
+// 話した声は、ブラウザの音声認識で文字にする(Chrome では声が Google の音声認識に送られる。端末の中だけでは終わらない)。
+// Nego のサーバーには声を送らず、保存もしない。受け取るのは文字になった答えだけ。
 
 interface SpeechResultEvent {
   results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>

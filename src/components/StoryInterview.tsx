@@ -1,6 +1,6 @@
-import { ActionIcon, Alert, Badge, Button, Group, Modal, Paper, Stack, Text, Textarea } from '@mantine/core'
+import { ActionIcon, Alert, Badge, Button, Group, Modal, Paper, Progress, Stack, Text, Textarea } from '@mantine/core'
 import { IconSparkles, IconX } from '@tabler/icons-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   aiStory,
   STORY_QUESTIONS,
@@ -45,6 +45,36 @@ const EMPTY_ANSWERS: Answers = { why: '', use: '', weak: '', pass: '', extra: ''
 const EXTRA_IDS = ['extra', 'extra2'] as const
 
 const orNull = (value: string) => value.trim() || null
+
+/** サーバーがあきらめるまでの秒数(backend の STORY_GIVE_UP_SECONDS) */
+const GIVE_UP_SECONDS = 12
+
+/** AI を待つ間の表示。経った秒数と、12 秒までの棒を動かして、止まっていないことを見せる */
+function StoryWaiting() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setSeconds((s) => s + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return (
+    <Stack gap={4} role="status" aria-live="polite">
+      <Text size="sm" c="dimmed">
+        AI が答えを読んで、紹介文と深掘りの質問を書いています… {seconds} 秒
+      </Text>
+      <Progress
+        value={Math.min(100, (seconds / GIVE_UP_SECONDS) * 100)}
+        size="sm"
+        animated
+        aria-label="AI の文づくりの経過"
+      />
+      {seconds >= 8 && (
+        <Text size="xs" c="dimmed">
+          混み合っています。{GIVE_UP_SECONDS} 秒を過ぎたら、答えをそのまま並べて先に進めます
+        </Text>
+      )}
+    </Stack>
+  )
+}
 
 function InterviewBody({ opened, onClose, item, description, onApply }: StoryInterviewProps) {
   // 答えはこの画面の中だけに持つ(ブラウザの保存領域には残さない)
@@ -162,7 +192,7 @@ function InterviewBody({ opened, onClose, item, description, onApply }: StoryInt
       </Text>
       {canSpeak ? (
         <Text size="xs" c="dimmed">
-          「話して入力」を押すと、話した言葉が答え欄に入ります。音声はこのアプリに送らず、保存もしません(文字にする処理はブラウザが行います)
+          「話して入力」を押すと、話した言葉が答え欄に入ります。話した声は、ブラウザの音声認識(Chrome では Google)で文字にします。Nego は声を保存しません
         </Text>
       ) : (
         <Text size="xs" c="dimmed" role="note">
@@ -214,11 +244,7 @@ function InterviewBody({ opened, onClose, item, description, onApply }: StoryInt
           答えから文にする
         </Button>
       </Group>
-      {loading && (
-        <Text size="sm" c="dimmed" role="status">
-          AI が答えから文を書いています(最大 12 秒ほど)
-        </Text>
-      )}
+      {loading && <StoryWaiting />}
 
       {result && (
         <Stack gap="sm" aria-label="AI がまとめた文" role="region">
