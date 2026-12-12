@@ -1,0 +1,554 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   ジャンル特集の見た目。すべて .genre-page(特集ページの外枠)の中だけで効く。
+   共通の theme.ts・index.css は変えず、Mantine と Nego の CSS 変数をこの範囲で上書きする。
+   ページを離れれば .genre-page が消えるので、元の見た目に戻る。
+   文字色と地の色は WCAG AA(本文 4.5:1 以上)になる組み合わせにしている。
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.genre-page,
+.genre-tile {
+  /* 既定(期間限定の特集) */
+  --g-bg: #fff7e8;
+  --g-surface: #ffffff;
+  --g-ink: #2b2118;
+  --g-muted: #5f5247;
+  --g-accent: #a3410b;
+  --g-accent-hover: #87350a;
+  --g-on-accent: #ffffff;
+  --g-accent-2: #f2b84b;
+  --g-accent-3: #e86a33;
+  --g-line: rgb(43 33 24 / 0.16);
+  --g-font: inherit;
+  --g-font-head: inherit;
+  --g-head-weight: 800;
+  --g-btn-radius: 10px;
+  --g-card-radius: 14px;
+  --g-pattern: none;
+  --g-pattern-size: auto;
+}
+
+.genre-page {
+  /* Mantine と Nego の変数を、このページの中だけ上書きする */
+  --mantine-color-body: var(--g-surface);
+  --mantine-color-text: var(--g-ink);
+  --mantine-color-dimmed: var(--g-muted);
+  --mantine-color-anchor: var(--g-accent);
+  --mantine-primary-color-filled: var(--g-accent);
+  --mantine-primary-color-filled-hover: var(--g-accent-hover);
+  --mantine-primary-color-contrast: var(--g-on-accent);
+  --mantine-primary-color-light: color-mix(in srgb, var(--g-accent) 12%, transparent);
+  --mantine-primary-color-light-hover: color-mix(in srgb, var(--g-accent) 20%, transparent);
+  --mantine-primary-color-light-color: var(--g-accent);
+  --mantine-color-default-border: var(--g-line);
+  --nego-bg: var(--g-bg);
+  --nego-ink: var(--g-ink);
+  --nego-muted: var(--g-muted);
+  --nego-accent: var(--g-accent);
+  --nego-accent-text: var(--g-accent);
+  --nego-line: var(--g-line);
+
+  /* AppLayout の余白(.nego-wrap と上下の padding)の外まで地の色を広げて、画面全体が切り替わって見えるようにする */
+  margin-inline: calc(50% - 50vw);
+  margin-block: calc(-1 * clamp(20px, 4vw, 40px));
+  padding-block: clamp(20px, 4vw, 40px) clamp(40px, 6vw, 72px);
+  min-height: 100%;
+  background-color: var(--g-bg);
+  background-image: var(--g-pattern);
+  background-size: var(--g-pattern-size);
+  color: var(--g-ink);
+  font-family: var(--g-font);
+  animation: genre-in 420ms var(--m-ease, ease) both;
+}
+
+.genre-page h1,
+.genre-page h2,
+.genre-page .genre-head {
+  font-family: var(--g-font-head);
+  font-weight: var(--g-head-weight);
+  color: var(--g-ink);
+}
+
+.genre-page .mantine-Button-root {
+  border-radius: var(--g-btn-radius);
+}
+
+.genre-page .item-card {
+  border-radius: var(--g-card-radius);
+  background: var(--g-surface);
+}
+
+.genre-inner {
+  margin-inline: auto;
+  width: min(100% - 2 * var(--nego-gut), var(--nego-wrap));
+}
+
+/* 見出しの帯:地の模様の上でも文字が読めるように、無地の面に載せる */
+.genre-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: clamp(18px, 4vw, 36px);
+  border-radius: var(--g-card-radius);
+  background: var(--g-surface);
+  border: 2px solid var(--g-line);
+  overflow: hidden;
+}
+
+.genre-hero-art {
+  width: clamp(120px, 26vw, 240px);
+  height: auto;
+  animation: genre-float 5s ease-in-out infinite;
+}
+
+.genre-kicker {
+  display: inline-block;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  color: var(--g-on-accent);
+  background: var(--g-accent);
+  padding: 3px 10px;
+  border-radius: var(--g-btn-radius);
+}
+
+.genre-surface {
+  background: var(--g-surface);
+  border: 1px solid var(--g-line);
+  border-radius: var(--g-card-radius);
+  padding: 12px 14px;
+}
+
+.genre-reason {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--g-muted);
+  margin-top: 4px;
+  padding-inline: 4px;
+}
+
+/* ほかのジャンルへ移る小さな札(戻らずに次の特集へ行ける) */
+.genre-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: var(--g-btn-radius);
+  border: 1.5px solid var(--g-line);
+  background: var(--g-surface);
+  color: var(--g-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform var(--m-in, 150ms) var(--m-ease, ease), border-color var(--m-in, 150ms);
+}
+
+.genre-switch:hover {
+  border-color: var(--g-accent);
+  transform: translateY(-1px);
+}
+
+.genre-switch[aria-current='page'] {
+  background: var(--g-accent);
+  border-color: var(--g-accent);
+  color: var(--g-on-accent);
+}
+
+@keyframes genre-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes genre-float {
+  50% {
+    transform: translateY(-6px) rotate(-1deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .genre-page,
+  .genre-hero-art {
+    animation: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .genre-hero {
+    grid-template-columns: 1fr;
+  }
+  .genre-hero-art {
+    position: absolute;
+    right: -12px;
+    top: -6px;
+    width: 120px;
+    opacity: 0.35;
+  }
+}
+
+/* ───────── ジャンルごとの色・書体・模様・ボタンの形 ───────── */
+
+/* かわいい:ピンクとお菓子。丸い書体、まんまるのボタン、水玉 */
+[data-genre='kawaii'] {
+  --g-bg: #ffeef5;
+  --g-ink: #4a1631;
+  --g-muted: #7a3c5a;
+  --g-accent: #c2185b;
+  --g-accent-hover: #a3134c;
+  --g-accent-2: #f8bbd0;
+  --g-accent-3: #ff8fb8;
+  --g-line: rgb(194 24 91 / 0.22);
+  --g-font: 'Hiragino Maru Gothic ProN', 'Zen Maru Gothic', 'M PLUS Rounded 1c', 'Arial Rounded MT Bold', sans-serif;
+  --g-font-head: var(--g-font);
+  --g-btn-radius: 999px;
+  --g-card-radius: 24px;
+  --g-pattern: radial-gradient(circle, rgb(255 143 184 / 0.45) 3px, transparent 3.5px),
+    radial-gradient(circle, rgb(255 255 255 / 0.9) 2px, transparent 2.5px);
+  --g-pattern-size: 28px 28px, 14px 14px;
+}
+
+/* レトロ:昭和の雑誌とブラウン管。明朝の太字、角ばったボタン、走査線 */
+[data-genre='retro'] {
+  --g-bg: #f1e3c4;
+  --g-surface: #fbf4e4;
+  --g-ink: #2b1a0f;
+  --g-muted: #5c4430;
+  --g-accent: #b0391a;
+  --g-accent-hover: #8f2e14;
+  --g-accent-2: #e8a33d;
+  --g-accent-3: #2f6f6a;
+  --g-line: rgb(43 26 15 / 0.35);
+  --g-font: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+  --g-font-head: var(--g-font);
+  --g-head-weight: 900;
+  --g-btn-radius: 2px;
+  --g-card-radius: 4px;
+  --g-pattern: repeating-linear-gradient(0deg, rgb(43 26 15 / 0.06) 0 1px, transparent 1px 4px),
+    radial-gradient(circle at 20% 10%, rgb(232 163 61 / 0.25), transparent 50%);
+  --g-pattern-size: auto, auto;
+}
+[data-genre='retro'] .genre-hero {
+  border: 3px double var(--g-ink);
+  box-shadow: 6px 6px 0 var(--g-accent);
+}
+
+/* アウトドア:森の緑。等高線、太いゴシック */
+[data-genre='outdoor'] {
+  --g-bg: #eaeedf;
+  --g-ink: #1c2a17;
+  --g-muted: #46553d;
+  --g-accent: #3d5c28;
+  --g-accent-hover: #2f4820;
+  --g-accent-2: #8aa36a;
+  --g-accent-3: #e59a3a;
+  --g-line: rgb(28 42 23 / 0.2);
+  --g-font-head: 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  --g-head-weight: 900;
+  --g-btn-radius: 6px;
+  --g-card-radius: 10px;
+  --g-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='none' stroke='%233d5c28' stroke-opacity='.12' stroke-width='1.5'%3E%3Cpath d='M-10 40 Q40 10 80 40 T170 40'/%3E%3Cpath d='M-10 80 Q40 50 80 80 T170 80'/%3E%3Cpath d='M-10 120 Q40 90 80 120 T170 120'/%3E%3C/g%3E%3C/svg%3E");
+  --g-pattern-size: 160px 160px;
+}
+
+/* 推し活:紫とペンライトの光。星の模様、まんまるのボタン */
+[data-genre='oshi'] {
+  --g-bg: #f3eeff;
+  --g-ink: #261544;
+  --g-muted: #55457a;
+  --g-accent: #6229c9;
+  --g-accent-hover: #4f1fa6;
+  --g-accent-2: #ffc93c;
+  --g-accent-3: #ff6fb5;
+  --g-line: rgb(98 41 201 / 0.2);
+  --g-font: 'Hiragino Maru Gothic ProN', 'Zen Maru Gothic', sans-serif;
+  --g-font-head: var(--g-font);
+  --g-head-weight: 900;
+  --g-btn-radius: 999px;
+  --g-card-radius: 18px;
+  --g-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cpath d='M20 10 l3 7 7 1 -5 5 1 7 -6 -3 -6 3 1 -7 -5 -5 7 -1z' fill='%236229c9' fill-opacity='.12'/%3E%3Ccircle cx='70' cy='60' r='3' fill='%23ffc93c' fill-opacity='.6'/%3E%3C/svg%3E"),
+    linear-gradient(160deg, rgb(255 111 181 / 0.12), transparent 40%);
+  --g-pattern-size: 90px 90px, auto;
+}
+
+/* 受験・学び:方眼ノート。紺の文字 */
+[data-genre='study'] {
+  --g-bg: #fbfbf4;
+  --g-ink: #1b2742;
+  --g-muted: #4a5675;
+  --g-accent: #1f4fa3;
+  --g-accent-hover: #183f84;
+  --g-accent-2: #f4c542;
+  --g-accent-3: #ffe58a;
+  --g-line: rgb(31 79 163 / 0.2);
+  --g-btn-radius: 4px;
+  --g-card-radius: 6px;
+  --g-pattern: linear-gradient(rgb(31 79 163 / 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(31 79 163 / 0.08) 1px, transparent 1px);
+  --g-pattern-size: 20px 20px;
+}
+
+/* ミニマル:白と黒だけ。角のないボタン、模様なし */
+[data-genre='minimal'] {
+  --g-bg: #f6f6f4;
+  --g-ink: #141414;
+  --g-muted: #545454;
+  --g-accent: #141414;
+  --g-accent-hover: #333333;
+  --g-accent-2: #141414;
+  --g-accent-3: #c9b79c;
+  --g-line: rgb(20 20 20 / 0.14);
+  --g-head-weight: 300;
+  --g-btn-radius: 0;
+  --g-card-radius: 0;
+}
+[data-genre='minimal'] .genre-hero {
+  border-width: 1px;
+}
+[data-genre='minimal'] h1 {
+  letter-spacing: 0.08em;
+}
+
+/* ストリート:コンクリートとネオンの黄色。極太の見出し、斜めのテープ */
+[data-genre='street'] {
+  --g-bg: #e4e4e0;
+  --g-ink: #111111;
+  --g-muted: #3f3f3f;
+  --g-accent: #111111;
+  --g-accent-hover: #2b2b2b;
+  --g-on-accent: #e8ff3a;
+  --g-accent-2: #e8ff3a;
+  --g-accent-3: #ff4d2e;
+  --g-line: rgb(17 17 17 / 0.3);
+  --g-font-head: 'Hiragino Sans', 'Arial Black', sans-serif;
+  --g-head-weight: 900;
+  --g-btn-radius: 0;
+  --g-card-radius: 2px;
+  --g-pattern: repeating-linear-gradient(-45deg, rgb(17 17 17 / 0.04) 0 10px, transparent 10px 20px);
+  --g-pattern-size: auto;
+}
+[data-genre='street'] .genre-hero {
+  border: 3px solid var(--g-ink);
+}
+[data-genre='street'] h1 {
+  font-style: italic;
+  text-transform: uppercase;
+}
+
+/* 和もの:和紙と朱色。明朝、青海波 */
+[data-genre='wa'] {
+  --g-bg: #f4eee2;
+  --g-surface: #fffdf8;
+  --g-ink: #2a2522;
+  --g-muted: #5a504a;
+  --g-accent: #9b2a2c;
+  --g-accent-hover: #7e2224;
+  --g-accent-2: #3a5f8a;
+  --g-accent-3: #c9a227;
+  --g-line: rgb(42 37 34 / 0.18);
+  --g-font: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+  --g-font-head: var(--g-font);
+  --g-head-weight: 700;
+  --g-btn-radius: 2px;
+  --g-card-radius: 4px;
+  --g-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20'%3E%3Cg fill='none' stroke='%233a5f8a' stroke-opacity='.13'%3E%3Ccircle cx='20' cy='20' r='18'/%3E%3Ccircle cx='20' cy='20' r='12'/%3E%3Ccircle cx='20' cy='20' r='6'/%3E%3Ccircle cx='0' cy='10' r='18'/%3E%3Ccircle cx='40' cy='10' r='18'/%3E%3C/g%3E%3C/svg%3E");
+  --g-pattern-size: 40px 20px;
+}
+
+/* ガジェット:青と基板。等幅の見出し、点の方眼 */
+[data-genre='gadget'] {
+  --g-bg: #edf2f8;
+  --g-ink: #0d1b2a;
+  --g-muted: #3e4f63;
+  --g-accent: #0a5cc0;
+  --g-accent-hover: #084a9b;
+  --g-accent-2: #6fa8e8;
+  --g-accent-3: #18b38a;
+  --g-line: rgb(13 27 42 / 0.16);
+  --g-font-head: 'SF Mono', 'Menlo', 'Consolas', 'Hiragino Sans', monospace;
+  --g-btn-radius: 8px;
+  --g-card-radius: 12px;
+  --g-pattern: radial-gradient(circle, rgb(10 92 192 / 0.18) 1px, transparent 1.5px);
+  --g-pattern-size: 18px 18px;
+}
+
+/* 古着:デニムの綾織と茶色。タイプライターの見出し、値札の飾り */
+[data-genre='furugi'] {
+  --g-bg: #ece3d3;
+  --g-surface: #fbf7ef;
+  --g-ink: #2c2620;
+  --g-muted: #5a4f43;
+  --g-accent: #34506f;
+  --g-accent-hover: #283e57;
+  --g-accent-2: #8a6a4b;
+  --g-accent-3: #c98a4b;
+  --g-line: rgb(44 38 32 / 0.22);
+  --g-font-head: 'American Typewriter', 'Courier New', 'Hiragino Mincho ProN', serif;
+  --g-btn-radius: 4px;
+  --g-card-radius: 6px;
+  --g-pattern: repeating-linear-gradient(45deg, rgb(52 80 111 / 0.06) 0 2px, transparent 2px 6px);
+  --g-pattern-size: auto;
+}
+[data-genre='furugi'] .genre-hero {
+  outline: 2px dashed var(--g-accent-2);
+  outline-offset: -8px;
+}
+
+/* 期間限定:斜めの帯で目立たせる */
+.limited-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #b3261e;
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+}
+
+/* ───────── ホームの入口 ───────── */
+.genre-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.genre-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 112px;
+  padding: 12px;
+  border-radius: var(--g-card-radius);
+  background-color: var(--g-bg);
+  background-image: var(--g-pattern);
+  background-size: var(--g-pattern-size);
+  border: 1.5px solid var(--g-line);
+  color: var(--g-ink);
+  text-decoration: none;
+  overflow: hidden;
+  transition: transform var(--m-in, 150ms) var(--m-ease, ease), box-shadow var(--m-in, 150ms);
+}
+
+.genre-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.08);
+}
+
+.genre-tile:focus-visible {
+  outline: 3px solid var(--g-accent);
+  outline-offset: 2px;
+}
+
+.genre-tile-art {
+  position: absolute;
+  right: -6px;
+  top: -4px;
+  width: 86px;
+  height: auto;
+  opacity: 0.9;
+}
+
+.genre-tile-name {
+  position: relative;
+  font-family: var(--g-font-head);
+  font-weight: var(--g-head-weight);
+  font-size: 16px;
+  line-height: 1.3;
+  background: var(--g-surface);
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.genre-tile-count {
+  position: relative;
+  font-size: 12px;
+  color: var(--g-muted);
+  background: var(--g-surface);
+  align-self: flex-start;
+  padding: 0 8px;
+  margin-top: 4px;
+  border-radius: 4px;
+}
+
+.limited-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.limited-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 2px solid #b3261e;
+  background: #fff7f2;
+  color: #2b2118;
+  text-decoration: none;
+  transition: transform var(--m-in, 150ms) var(--m-ease, ease);
+}
+
+.limited-tile:hover {
+  transform: translateY(-2px);
+}
+
+.limited-tile:focus-visible {
+  outline: 3px solid #b3261e;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .genre-tile,
+  .limited-tile,
+  .genre-switch {
+    transition: none;
+  }
+}
+
+/* スマホ:期間限定は横にすべらせて、下の 10 ジャンルが遠くならないようにする */
+@media (max-width: 639px) {
+  .limited-tiles {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 82%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 6px;
+  }
+  .limited-tile {
+    scroll-snap-align: start;
+  }
+}
+
+/* Google 検索の候補(Gemini が返す HTML)の枠 */
+.search-entry {
+  display: block;
+  width: 100%;
+  height: 64px;
+  margin-top: 8px;
+  border: 0;
+  background: transparent;
+}
+
+/* カードと根拠の文を縦に並べる。カードは h="100%" なので、そのままだと根拠の文が次の行のカードの下に隠れる */
+.genre-cell {
+  display: flex;
+  flex-direction: column;
+}
+.genre-cell > .item-card {
+  height: auto;
+  flex: 1;
+}
