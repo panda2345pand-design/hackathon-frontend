@@ -1,9 +1,12 @@
-import { Anchor, Box, Button, Group, ScrollArea, SimpleGrid, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Box, Button, Center, Group, ScrollArea, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { IconArrowLeft, IconClockHour4, IconSearch } from '@tabler/icons-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { ApiError } from '../../api/client'
 import { EmptyState, ErrorState } from '../../components/EmptyState'
 import { ItemCard } from '../../components/ItemCard'
 import { ItemGridSkeleton } from '../../components/ItemGrid'
+import { notifyError } from '../../lib/errors'
 import { formatCount } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
 import { type GenreItem, type LimitedFeature, getFeatureItems, getGenreItems } from './api'
@@ -12,6 +15,8 @@ import { GENRES, findGenre } from './genreThemes'
 import { periodText, reasonText } from './period'
 import './genres.css'
 
+/** 1 回に読む件数 */
+const PAGE = 48
 const COLS = { base: 2, sm: 3, md: 4, lg: 5 }
 
 function ReasonGrid({ items }: { items: GenreItem[] }) {
@@ -60,13 +65,25 @@ function GenreSwitcher({ current }: { current?: string }) {
   )
 }
 
+/** 特集の商品の一覧。最初の 1 ページは親が読み、「もっと見る」で続きを足す(ジャンルが変わったら key で作り直す) */
 function ItemsSection({
   state,
   emptyText,
+  fetchMore,
 }: {
   state: { data: { items: GenreItem[]; total: number } | null; error: unknown; loading: boolean; reload: () => void }
   emptyText: string
+  fetchMore: (offset: number) => Promise<{ items: GenreItem[]; total: number }>
 }) {
+  const [extra, setExtra] = useState<GenreItem[]>([])
+  const [loadingMore, setLoadingMore] = useState(false)
+  const loadMore = (offset: number) => {
+    setLoadingMore(true)
+    fetchMore(offset)
+      .then((r) => setExtra((prev) => [...prev, ...r.items]))
+      .catch(notifyError)
+      .finally(() => setLoadingMore(false))
+  }
   if (state.loading && !state.data) return <ItemGridSkeleton />
   if (state.error !== null) return <ErrorState error={state.error} onRetry={state.reload} />
   const data = state.data
@@ -83,12 +100,20 @@ function ItemsSection({
         }
       />
     )
+  const items = [...data.items, ...extra]
   return (
     <Stack gap="sm">
       <Text size="sm" c="dimmed" className="price" aria-live="polite">
-        {formatCount(data.total)} 件中 {formatCount(data.items.length)} 件を表示
+        {formatCount(data.total)} 件中 {formatCount(items.length)} 件を表示
       </Text>
-      <ReasonGrid items={data.items} />
+      <ReasonGrid items={items} />
+      {items.length < data.total && (
+        <Center>
+          <Button variant="default" onClick={() => loadMore(items.length)} loading={loadingMore}>
+            もっと見る
+          </Button>
+        </Center>
+      )}
     </Stack>
   )
 }
@@ -96,7 +121,7 @@ function ItemsSection({
 export function GenrePage() {
   const { slug } = useParams()
   const genre = findGenre(slug)
-  const items = useApi(() => getGenreItems(genre?.slug ?? ''), genre?.slug ?? '')
+  const items = useApi(() => getGenreItems(genre?.slug ?? '', PAGE), genre?.slug ?? '')
 
   if (!genre)
     return (
@@ -133,7 +158,12 @@ export function GenrePage() {
           分け方:出品者が書いた商品名・説明とカテゴリに、このジャンルの言葉が出てくる商品を集めています(AI は使わず、毎回同じ規則で分けます)。1 つの商品が複数の特集に入ることがあります。
         </Text>
         <section aria-label={`${genre.name}の商品`}>
-          <ItemsSection state={items} emptyText="このジャンルの商品を出品すると、ここに並びます。" />
+          <ItemsSection
+            key={genre.slug}
+            state={items}
+            emptyText="このジャンルの商品を出品すると、ここに並びます。"
+            fetchMore={(offset) => getGenreItems(genre.slug, PAGE, offset)}
+          />
         </section>
       </Stack>
     </div>
@@ -192,7 +222,7 @@ function FeatureBasis({ feature }: { feature: LimitedFeature }) {
 
 export function FeaturePage() {
   const { id = '' } = useParams()
-  const state = useApi(() => getFeatureItems(id), id)
+  const state = useApi(() => getFeatureItems(id, PAGE), id)
   const feature = state.data?.feature
 
   return (
@@ -223,7 +253,8 @@ export function FeaturePage() {
           </header>
         ) : null}
         {feature && <FeatureBasis feature={feature} />}
-        {state.error !== null && !feature ? (
+        {/* 終了・存在しない特集(404)だけ「終了しました」。通信やサーバーの失敗は、やり直せる表示にする */}
+        {state.error instanceof ApiError && state.error.status === 404 ? (
           <EmptyState
             title="この特集は終了しました"
             description="期間限定の特集は、期間が過ぎると見られなくなります。ほかの特集をどうぞ。"
@@ -235,7 +266,12 @@ export function FeaturePage() {
           />
         ) : (
           <section aria-label="特集の商品">
-            <ItemsSection state={state} emptyText="この言葉に合う商品を出品すると、ここに並びます。" />
+            <ItemsSection
+              key={id}
+              state={state}
+              emptyText="この言葉に合う商品を出品すると、ここに並びます。"
+              fetchMore={(offset) => getFeatureItems(id, PAGE, offset)}
+            />
           </section>
         )}
         <GenreSwitcher />

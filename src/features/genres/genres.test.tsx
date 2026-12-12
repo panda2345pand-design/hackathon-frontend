@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { jsonResponse, mockFetch, renderPage } from '../../test/helpers'
@@ -108,5 +109,35 @@ describe('ジャンル特集', () => {
       '/features/trend-old',
     )
     expect(await screen.findByText('この特集は終了しました')).toBeInTheDocument()
+  })
+
+  it('サーバーの失敗は「終了しました」にせず、やり直せる表示にする', async () => {
+    mockFetch({ 'GET /features/season-osouji/items': () => jsonResponse(500, { detail: { code: 'internal', message: '失敗' } }) })
+    renderPage(
+      <Routes>
+        <Route path="/features/:id" element={<FeaturePage />} />
+      </Routes>,
+      '/features/season-osouji',
+    )
+    expect(await screen.findByRole('button', { name: /再読み込み|もう一度/ })).toBeInTheDocument()
+    expect(screen.queryByText('この特集は終了しました')).not.toBeInTheDocument()
+  })
+
+  it('全件に届くまで「もっと見る」で続きを読む', async () => {
+    const { calls } = mockFetch({
+      'GET /genres/kawaii/items': () => {
+        const second = calls.filter((c) => c.key === 'GET /genres/kawaii/items').length > 1
+        return jsonResponse(200, { items: [{ ...ITEM, id: second ? 'i2' : 'i1' }], total: 2 })
+      },
+    })
+    renderPage(
+      <Routes>
+        <Route path="/genres/:slug" element={<GenrePage />} />
+      </Routes>,
+      '/genres/kawaii',
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'もっと見る' }))
+    expect(await screen.findByText('2 件中 2 件を表示')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'もっと見る' })).not.toBeInTheDocument()
   })
 })
