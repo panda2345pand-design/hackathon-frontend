@@ -42,6 +42,7 @@ import { auctionMemberModeEnabled } from '../config'
 import { notifyError, notifySuccess } from '../lib/errors'
 import { formatDate, formatPrice } from '../lib/format'
 import { categoryLabel, clusterLabel, conditionLabel } from '../lib/labels'
+import { resolveItemImage } from '../lib/sampleItemImages'
 import { concernsItem, useRealtimeEvent } from '../lib/realtime'
 import { useApi } from '../lib/useApi'
 import type { ItemDetail, Offer, Order } from '../types'
@@ -198,6 +199,8 @@ function ItemDetailView({ id }: { id: string }) {
     return <ErrorState error={item.error} onRetry={item.reload} />
   }
 
+  const { url: imageUrl, aiGenerated: aiImage } = resolveItemImage(data.id, data.image_url, data.image_ai_generated)
+
   const sold = data.status === 'sold'
   const isSeller = user !== null && user.id === data.seller.id
 
@@ -258,14 +261,14 @@ function ItemDetailView({ id }: { id: string }) {
         <Grid.Col span={{ base: 12, sm: 5 }}>
           {/* photo-frame: 写真の枠(一覧のカードと同じ部品の大きい版)。売り切れのときは写真だけうすくする */}
           <div className="photo-frame photo-frame--lg" data-sold={sold || undefined}>
-            <ItemImage title={data.title} category={data.category} imageUrl={data.image_url} iconSize={72} />
+            <ItemImage title={data.title} category={data.category} imageUrl={imageUrl} iconSize={72} />
             {sold && (
               <Badge color="dark" size="lg" pos="absolute" top={12} left={12}>
                 売り切れ
               </Badge>
             )}
           </div>
-          {data.image_ai_generated === true && data.image_url && (
+          {aiImage && (
             // 見本データの画像は AI が作ったもの。実物の写真と思われないように、写真のすぐ下に書く
             <Group gap={6} mt="xs" wrap="nowrap" align="flex-start" c="dimmed">
               <IconPhotoAi size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden />

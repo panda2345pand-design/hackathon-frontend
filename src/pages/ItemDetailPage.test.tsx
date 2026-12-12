@@ -200,6 +200,46 @@ describe('ItemDetailPage(買い手)', () => {
     const image = screen.getByRole('img', { name: 'Nintendo Switch Case' })
     expect(image).toHaveAttribute('loading', 'lazy')
   })
+
+  it('画像 URL がない対象見本も同梱画像を使い、詳細で AI 画像と明記する', async () => {
+    const id = '6787b3db-3693-4a76-8f41-249e39215025'
+    mockDetail(makeItem({ id, image_url: null, image_ai_generated: false }))
+    renderDetail()
+
+    expect(await screen.findByText('AI が作ったイメージ画像です(実物の写真ではありません)')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Nintendo Switch Case' })).toHaveAttribute(
+      'src',
+      `/sample-item-images/${id}.webp`,
+    )
+  })
+
+  it('対象見本 ID でも API の実画像があれば優先し、AI 画像の注記を出さない', async () => {
+    const id = '6787b3db-3693-4a76-8f41-249e39215025'
+    mockDetail(makeItem({ id, image_url: 'https://api.example/images/real-photo', image_ai_generated: false }))
+    renderDetail()
+
+    expect(await screen.findByRole('img', { name: 'Nintendo Switch Case' })).toHaveAttribute(
+      'src',
+      'https://api.example/images/real-photo',
+    )
+    expect(screen.queryByText('AI が作ったイメージ画像です(実物の写真ではありません)')).not.toBeInTheDocument()
+  })
+
+  it('商品名が同じでも対象外 ID には同梱画像を補わず、AI 画像の注記も出さない', async () => {
+    mockDetail(
+      makeItem({
+        id: 'real-listing-id',
+        title: '手編みのマフラー(グレー・長さ160cm)',
+        image_url: null,
+        image_ai_generated: false,
+      }),
+    )
+    renderDetail()
+
+    expect(await screen.findByRole('heading', { name: '手編みのマフラー(グレー・長さ160cm)' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: '手編みのマフラー(グレー・長さ160cm)' })).not.toBeInTheDocument()
+    expect(screen.queryByText('AI が作ったイメージ画像です(実物の写真ではありません)')).not.toBeInTheDocument()
+  })
 })
 
 describe('ItemDetailPage(出品者)', () => {

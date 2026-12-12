@@ -3,6 +3,7 @@ import { IconHeart, IconSparkles } from '@tabler/icons-react'
 import { Link } from 'react-router-dom'
 import { formatPrice } from '../lib/format'
 import { conditionLabel } from '../lib/labels'
+import { resolveItemImage } from '../lib/sampleItemImages'
 import type { ItemSummary } from '../types'
 import { ItemImage } from './ItemImage'
 
@@ -10,7 +11,7 @@ export function ItemCard({ item }: { item: ItemSummary }) {
   const sold = item.status === 'sold'
   // あとから足した項目なので、古い応答に無いときは「付いていない」として扱う
   const negotiable = item.auto_negotiation === true && !sold
-  const aiImage = item.image_ai_generated === true && Boolean(item.image_url)
+  const { url: imageUrl, aiGenerated: aiImage } = resolveItemImage(item.id, item.image_url, item.image_ai_generated)
   return (
     <Card
       component={Link}
@@ -24,7 +25,7 @@ export function ItemCard({ item }: { item: ItemSummary }) {
     >
       {/* photo-frame: 写真の枠。売り切れのときは data-sold で写真だけうすくする(index.css) */}
       <div className="photo-frame" data-sold={sold || undefined}>
-        <ItemImage title={item.title} category={item.category} imageUrl={item.image_url} />
+        <ItemImage title={item.title} category={item.category} imageUrl={imageUrl} />
         {sold && (
           <Badge color="dark" pos="absolute" top={8} left={8}>
             売り切れ

@@ -41,6 +41,33 @@ describe('ItemCard', () => {
     expect(screen.getByRole('img', { name: 'Nintendo Switch Case' })).toHaveAttribute('loading', 'lazy')
   })
 
+  it('対象の見本 ID で画像なしなら同梱画像を使い、「AI 画像」を表示する', () => {
+    const id = '6787b3db-3693-4a76-8f41-249e39215025'
+    renderPage(<ItemCard item={{ ...OLD, id, image_url: null, image_ai_generated: false }} />)
+
+    expect(screen.getByRole('img', { name: OLD.title })).toHaveAttribute('src', `/sample-item-images/${id}.webp`)
+    expect(screen.getByText('AI 画像')).toBeInTheDocument()
+  })
+
+  it('対象の見本 ID でも API の実画像があればそちらを優先し、誤って「AI 画像」を出さない', () => {
+    const id = '6787b3db-3693-4a76-8f41-249e39215025'
+    renderPage(
+      <ItemCard
+        item={{ ...OLD, id, image_url: 'https://api.example/images/real-photo', image_ai_generated: false }}
+      />,
+    )
+
+    expect(screen.getByRole('img', { name: OLD.title })).toHaveAttribute('src', 'https://api.example/images/real-photo')
+    expect(screen.queryByText('AI 画像')).not.toBeInTheDocument()
+  })
+
+  it('商品名が同じでも未登録の ID には見本画像を割り当てず、「AI 画像」も出さない', () => {
+    renderPage(<ItemCard item={{ ...OLD, id: 'real-listing-id', title: '手編みのマフラー(グレー・長さ160cm)' }} />)
+
+    expect(screen.queryByRole('img', { name: '手編みのマフラー(グレー・長さ160cm)' })).not.toBeInTheDocument()
+    expect(screen.queryByText('AI 画像')).not.toBeInTheDocument()
+  })
+
   it('売り切れは「売り切れ」と出し、AI 交渉可は出さない', () => {
     renderPage(<ItemCard item={{ ...OLD, status: 'sold', auto_negotiation: true }} />)
 
