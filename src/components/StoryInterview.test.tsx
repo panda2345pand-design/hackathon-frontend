@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { StoryResponse } from '../api/assist'
@@ -71,6 +71,7 @@ describe('StoryInterview', () => {
         { id: 'weak', text: '露出計がずれる' },
       ],
       extra_question: null,
+      extra_question2: null,
     })
     expect(JSON.stringify(body)).not.toMatch(/min_price|max_price|price/)
   })
@@ -132,7 +133,7 @@ describe('StoryInterview', () => {
     await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
     await user.click(screen.getByRole('button', { name: '答えから文にする' }))
 
-    const extra = await screen.findByLabelText('AI からもう1問:旅行ではどんな場所を撮りましたか?')
+    const extra = await screen.findByLabelText('深掘り1:旅行ではどんな場所を撮りましたか?')
     await user.type(extra, '京都の古い町並み')
     await user.click(screen.getByRole('button', { name: '答えを足してもう一度まとめる' }))
 
@@ -196,7 +197,7 @@ describe('StoryInterview', () => {
 
     await user.type(await screen.findByLabelText('入手のきっかけ'), '先輩から')
     await user.click(screen.getByRole('button', { name: '答えから文にする' }))
-    await user.type(await screen.findByLabelText('AI からもう1問:旅行ではどんな場所を撮りましたか?'), '京都')
+    await user.type(await screen.findByLabelText('深掘り1:旅行ではどんな場所を撮りましたか?'), '京都')
     await user.click(screen.getByRole('button', { name: '答えから文にする' }))
 
     await waitFor(() => expect(calls.filter((c) => c.key === 'POST /ai/story')).toHaveLength(2))
@@ -207,5 +208,126 @@ describe('StoryInterview', () => {
       ],
       extra_question: '旅行ではどんな場所を撮りましたか?',
     })
+  })
+
+  it('品の種類(受験の参考書)に合わせた例を出し、深掘りの質問 2 つに答えると extra・extra2 と質問の文を送る', async () => {
+    const user = userEvent.setup()
+    const withTwo: StoryResponse = {
+      ...GEMINI,
+      follow_ups: [
+        { text: '「模試」ではどの単元の点が伸びましたか?', source: 'gemini' },
+        { text: '書き込みや付箋はありますか?', source: 'gemini' },
+      ],
+    }
+    const { calls } = mockFetch({ 'POST /ai/story': () => jsonResponse(200, withTwo) })
+    renderPage(
+      <StoryInterview
+        opened
+        onClose={vi.fn()}
+        item={{ title: '青チャート 数学IA 参考書', category: 'Books', condition: '', brand: '' }}
+        description=""
+        onApply={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText(/受験の参考書・問題集なら/)).toBeInTheDocument()
+    expect(screen.getByText(/どの単元で点が伸びた\? 書き込みや付箋は\?/)).toBeInTheDocument()
+    const use = screen.getByLabelText('使い方・よかった点')
+    expect(use).toHaveAttribute('placeholder', '例:毎晩1時間、例題を解いた。模試で数学が伸びた')
+    await user.type(use, '模試で数学が伸びた')
+    await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+
+    expect(await screen.findByText('AI が答えを読んで、もう少し聞きたいこと')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('深掘り1:「模試」ではどの単元の点が伸びましたか?'), '微分')
+    await user.type(screen.getByLabelText('深掘り2:書き込みや付箋はありますか?'), '付箋が20枚')
+    await user.click(screen.getByRole('button', { name: '答えを足してもう一度まとめる' }))
+
+    await waitFor(() => expect(calls.filter((c) => c.key === 'POST /ai/story')).toHaveLength(2))
+    expect(calls.filter((c) => c.key === 'POST /ai/story')[1].body).toMatchObject({
+      answers: [
+        { id: 'use', text: '模試で数学が伸びた' },
+        { id: 'extra', text: '微分' },
+        { id: 'extra2', text: '付箋が20枚' },
+      ],
+      extra_question: '「模試」ではどの単元の点が伸びましたか?',
+      extra_question2: '書き込みや付箋はありますか?',
+    })
+  })
+
+  it('AI が使えず定型の質問が来たときは「定型の質問」と示す(AI が作ったように見せない)', async () => {
+    const user = userEvent.setup()
+    mockFetch({
+      'POST /ai/story': () =>
+        jsonResponse(200, {
+          ...FALLBACK,
+          follow_up: { text: 'どんな場面で着ましたか?' },
+          follow_ups: [
+            { text: 'どんな場面で着ましたか?', source: 'template' },
+            { text: 'サイズ感や着心地はどうでしたか?', source: 'template' },
+          ],
+        }),
+    })
+    renderPage(
+      <StoryInterview
+        opened
+        onClose={vi.fn()}
+        item={{ title: 'ダウンジャケット', category: 'Men', condition: '', brand: '' }}
+        description=""
+        onApply={vi.fn()}
+      />,
+    )
+    await user.type(await screen.findByLabelText('入手のきっかけ'), '冬に買った')
+    await user.click(screen.getByRole('button', { name: '答えから文にする' }))
+
+    expect(await screen.findByText('定型の質問')).toBeInTheDocument()
+    expect(screen.getByText('もう少し聞かせてください')).toBeInTheDocument()
+    expect(screen.queryByText('AI が答えを読んで、もう少し聞きたいこと')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('深掘り2:サイズ感や着心地はどうでしたか?')).toBeInTheDocument()
+  })
+
+  it('音声入力が使えるブラウザでは、答え欄ごとに「話して入力」を出し、話した言葉を答えの後ろに足す', async () => {
+    const user = userEvent.setup()
+    const started: FakeRecognition[] = []
+    class FakeRecognition {
+      lang = ''
+      interimResults = true
+      continuous = true
+      maxAlternatives = 0
+      onresult: ((event: unknown) => void) | null = null
+      onerror: ((event: unknown) => void) | null = null
+      onend: (() => void) | null = null
+      start() {
+        started.push(this)
+      }
+      stop() {
+        this.onend?.()
+      }
+    }
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
+    try {
+      mockFetch({})
+      renderInterview()
+      const buttons = await screen.findAllByRole('button', { name: /を話して入力する$/ })
+      expect(buttons).toHaveLength(4)
+      await user.type(screen.getByLabelText('入手のきっかけ'), '先輩から')
+      await user.click(screen.getByRole('button', { name: '入手のきっかけを話して入力する' }))
+      expect(started[0].lang).toBe('ja-JP')
+      expect(screen.getByRole('button', { name: '入手のきっかけの音声入力を止める' })).toHaveAttribute('aria-pressed', 'true')
+      act(() => {
+        started[0].onresult?.({ results: [[{ transcript: '譲ってもらった' }]] })
+        started[0].onend?.()
+      })
+      expect(screen.getByLabelText('入手のきっかけ')).toHaveValue('先輩から 譲ってもらった')
+      expect(screen.getByRole('button', { name: '入手のきっかけを話して入力する' })).toHaveAttribute('aria-pressed', 'false')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('音声入力が使えないブラウザでは、ボタンを出さずに理由を短く出す', async () => {
+    mockFetch({})
+    renderInterview()
+    expect(await screen.findByText(/このブラウザは音声入力に対応していないため/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /話して入力/ })).not.toBeInTheDocument()
   })
 })

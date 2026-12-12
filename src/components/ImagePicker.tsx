@@ -12,17 +12,23 @@ interface ImagePickerProps {
   onChange: (image: UploadedImage | null) => void
   /** 写真があるときに、横に出す操作(「写真から入力する」など) */
   children?: ReactNode
+  /** 写真がまだ無いときの「選ぶ」ボタンを大きく目立たせる(出品画面の最初の操作) */
+  hero?: boolean
+  /** 欄の名前と説明(省略時は「商品の写真(任意)」) */
+  label?: string
+  description?: string
 }
 
 const ACCEPT = 'image/jpeg,image/png,image/webp'
 const PREVIEW_SIZE = 160
+const HERO_SIZE = 240
 
 /**
  * 商品の写真を 1 枚選ぶ(クリックでも、ドラッグ&ドロップでも)。
  * 選んだらブラウザの中で小さくしてからサーバーに送り、返ってきた URL を親に渡す。
  * 見せるプレビューはサーバーに保存された画像そのもの(「見えているもの = 出品されるもの」にするため)。
  */
-export function ImagePicker({ image, onChange, children }: ImagePickerProps) {
+export function ImagePicker({ image, onChange, children, hero = false, label, description }: ImagePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -61,8 +67,8 @@ export function ImagePicker({ image, onChange, children }: ImagePickerProps) {
 
   return (
     <Input.Wrapper
-      label="商品の写真(任意)"
-      description="写真がなくても出品できます(カテゴリのアイコンが表示されます)"
+      label={label ?? '商品の写真(任意)'}
+      description={description ?? '写真がなくても出品できます(カテゴリのアイコンが表示されます)'}
       error={error}
       // エラーは、読み上げソフトにもすぐ伝える
       errorProps={{ role: 'alert' }}
@@ -114,6 +120,7 @@ export function ImagePicker({ image, onChange, children }: ImagePickerProps) {
             type="button"
             className="image-drop"
             data-dragging={dragging}
+            data-hero={hero}
             onClick={choose}
             onDragOver={(event) => {
               event.preventDefault()
@@ -121,14 +128,16 @@ export function ImagePicker({ image, onChange, children }: ImagePickerProps) {
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
-            style={{ minHeight: PREVIEW_SIZE }}
+            style={{ minHeight: hero ? HERO_SIZE : PREVIEW_SIZE }}
           >
-            <IconPhotoPlus size={32} stroke={1.4} aria-hidden />
-            <Text size="sm" fw={600} mt={4}>
-              写真を選ぶ
+            <IconPhotoPlus size={hero ? 48 : 32} stroke={1.4} aria-hidden />
+            <Text size={hero ? 'lg' : 'sm'} fw={700} mt={4}>
+              {hero ? '写真を撮る・選ぶ' : '写真を選ぶ'}
             </Text>
             <Text size="xs" c="dimmed">
-              クリックするか、ここに写真をドラッグ&ドロップ
+              {hero
+                ? '撮るだけで、AI が商品名・カテゴリ・状態・説明と価格の目安を入れます'
+                : 'クリックするか、ここに写真をドラッグ&ドロップ'}
             </Text>
           </button>
         )}

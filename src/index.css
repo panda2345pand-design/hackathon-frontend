@@ -984,6 +984,14 @@ body {
   outline-offset: 2px;
 }
 
+/* 出品画面の最初の操作。写真を撮る・選ぶボタンをいちばん大きく見せる */
+.image-drop[data-hero='true'] {
+  background: var(--nego-tint);
+  border: 2px solid var(--nego-accent);
+  color: var(--mantine-color-gray-9);
+  padding: var(--mantine-spacing-xl) var(--mantine-spacing-lg);
+}
+
 /* ── そのほか ─────────────────────────────────────────────────────────────── */
 
 /* 画面には出さず、読み上げソフトにだけ伝える文字 */

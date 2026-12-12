@@ -223,12 +223,14 @@ export function SellPage() {
     return { title, category, condition, brand, description }
   }
 
-  /** 写真を AI に見せて、空いている項目だけを埋める。すでに入力がある項目は、聞かずに書きかえない */
-  const readPhoto = async () => {
-    if (!photo) return
+  /** 写真を AI に見せて、空いている項目だけを埋める。すでに入力がある項目は、聞かずに書きかえない。
+   * thenPrice:写真を撮った直後に自動で呼んだとき。商品名・カテゴリ・状態がそろえば、続けて価格の目安も出す */
+  const readPhoto = async (target: UploadedImage | null = photo, { thenPrice = false } = {}) => {
+    if (!target) return
     setReadingPhoto(true)
+    let ready = false
     try {
-      const res = await aiDescribeImage(photo.id)
+      const res = await aiDescribeImage(target.id)
       const before = photoValues()
       const filled: PhotoField[] = []
       const pending: Partial<PhotoValues> = {}
@@ -247,11 +249,14 @@ export function SellPage() {
         }
       }
       setPhotoFill({ source: res.source, filled, pending, before })
+      const now = form.getValues()
+      ready = res.source === 'gemini' && filled.length > 0 && AI_FIELDS.every((field) => now[field].trim() !== '')
     } catch (error) {
       notifyError(error, '写真を読み取れませんでした')
     } finally {
       setReadingPhoto(false)
     }
+    if (thenPrice && ready) await askPrice()
   }
 
   /** そのままにしていた項目も、AI の案で書きかえる */
@@ -309,6 +314,8 @@ export function SellPage() {
     setPhoto(next)
     // 別の写真になったら、前の写真の読み取り結果の表示は消す(入力した内容は残す)
     setPhotoFill(null)
+    // 写真を撮る(選ぶ)だけで、AI が空いている欄を埋め、価格の目安まで出す。入っている欄は書きかえない(直す欄はそのまま残す)
+    if (next) void readPhoto(next, { thenPrice: true })
   }
 
   const submit = async (values: SellFormValues) => {
@@ -367,7 +374,7 @@ export function SellPage() {
           出品する
         </Title>
         <Text size="sm" c="dimmed" mt={4}>
-          写真を選ぶと AI が内容を読み取ります。商品名・カテゴリ・状態を入力すると、説明文の下書きと価格の目安も出せます。
+          写真を撮るだけで、AI が商品名・カテゴリ・状態・説明と価格の目安を入れます。内容を確かめて、直してから出品してください。
         </Text>
       </div>
 
@@ -405,15 +412,21 @@ export function SellPage() {
         <form onSubmit={form.onSubmit(submit)} noValidate aria-label="出品フォーム">
           <Stack gap="md">
             <div>
-              <ImagePicker image={photo} onChange={changePhoto}>
+              <ImagePicker
+                image={photo}
+                onChange={changePhoto}
+                hero
+                label="① 商品の写真を撮る(任意)"
+                description="写真がなくても、下の欄に手で入力して出品できます"
+              >
                 <Button
                   variant="light"
                   size="xs"
-                  onClick={readPhoto}
+                  onClick={() => readPhoto()}
                   loading={readingPhoto}
                   leftSection={<IconSparkles size={14} aria-hidden />}
                 >
-                  写真から入力する
+                  写真からもう一度入力する
                 </Button>
                 {bundleAppraisalEnabled() && (
                   <Button
@@ -445,6 +458,11 @@ export function SellPage() {
                     査定の内容を外す(元に戻す)
                   </Button>
                 </Group>
+              )}
+              {readingPhoto && (
+                <Text size="sm" c="dimmed" mt="xs" role="status">
+                  AI が写真から商品名・カテゴリ・状態・説明を入れています…
+                </Text>
               )}
               {photoFill && (
                 <Alert variant="light" color={photoFill.source === 'gemini' ? undefined : 'gray'} mt="xs" role="status" p="sm">

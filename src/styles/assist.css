@@ -91,3 +91,24 @@
   font-weight: 700;
   flex-shrink: 0;
 }
+
+/* 音声入力のボタン。答え欄のすぐ下に、指で押しやすい大きさで出す */
+.assist-voice {
+  margin-top: 6px;
+}
+
+.assist-voice .voice-button {
+  min-height: 44px;
+}
+
+@media (max-width: 480px) {
+  .assist-voice .voice-button {
+    width: 100%;
+  }
+}
+
+/* 品の種類に合わせた例 */
+.assist-hint {
+  background-color: var(--mantine-color-nego-0);
+  border-color: var(--mantine-color-nego-2);
+}

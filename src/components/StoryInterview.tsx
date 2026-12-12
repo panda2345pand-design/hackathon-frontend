@@ -6,14 +6,18 @@ import {
   STORY_QUESTIONS,
   storyLabel,
   type StoryAnswer,
+  type StoryFollowUp,
   type StoryQuestionId,
   type StoryResponse,
   type StorySentence,
 } from '../api/assist'
 import { notifyError } from '../lib/errors'
 import { appendStorySection, buildStorySection } from '../lib/storySection'
+import { speechSupported } from '../lib/speech'
+import { itemKind, STORY_HINTS } from '../lib/storyHints'
 import '../styles/assist.css'
 import { AiSourceBadge } from './AiSourceBadge'
+import { VoiceInputButton } from './VoiceInputButton'
 
 const ANSWER_LIMIT = 300
 
@@ -37,14 +41,16 @@ interface StoryInterviewProps {
 
 type Answers = Record<StoryQuestionId, string>
 
-const EMPTY_ANSWERS: Answers = { why: '', use: '', weak: '', pass: '', extra: '' }
+const EMPTY_ANSWERS: Answers = { why: '', use: '', weak: '', pass: '', extra: '', extra2: '' }
+const EXTRA_IDS = ['extra', 'extra2'] as const
 
 const orNull = (value: string) => value.trim() || null
 
 function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterviewProps, 'opened'>) {
   // 答えはこの画面の中だけに持つ(ブラウザの保存領域には残さない)
   const [answers, setAnswers] = useState<Answers>(EMPTY_ANSWERS)
-  const [extraQuestion, setExtraQuestion] = useState<string | null>(null)
+  // 深掘りの質問(最初の返事の follow_ups。1 回だけ)
+  const [followUps, setFollowUps] = useState<StoryFollowUp[] | null>(null)
   const [extraSent, setExtraSent] = useState(false)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<StoryResponse | null>(null)
@@ -52,18 +58,26 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
   const [active, setActive] = useState<number | null>(null)
   const [tooLong, setTooLong] = useState(false)
 
+  const hint = STORY_HINTS[itemKind(item.title, item.category)]
+  const canSpeak = speechSupported()
   const filled = STORY_QUESTIONS.some((q) => answers[q.id].trim())
+  const extraFilled = EXTRA_IDS.some((id, i) => followUps?.[i] && answers[id].trim())
   const highlighted = new Set(active !== null ? (sentences[active]?.from ?? []) : [])
 
   const setAnswer = (id: StoryQuestionId, text: string) => setAnswers((prev) => ({ ...prev, [id]: text }))
+  // 話した言葉は、今の答えの後ろに足す(300 字で切る)
+  const appendSpoken = (id: StoryQuestionId, text: string) =>
+    setAnswers((prev) => ({ ...prev, [id]: (prev[id].trim() ? `${prev[id].trim()} ${text}` : text).slice(0, ANSWER_LIMIT) }))
 
   const generate = async (withExtra: boolean) => {
     const sent: StoryAnswer[] = STORY_QUESTIONS.filter((q) => answers[q.id].trim()).map((q) => ({
       id: q.id,
       text: answers[q.id].trim(),
     }))
-    const includeExtra = withExtra && extraQuestion !== null && answers.extra.trim() !== ''
-    if (includeExtra) sent.push({ id: 'extra', text: answers.extra.trim() })
+    // 答えてある深掘りだけを送る(質問の文も一緒に。サーバーは質問と答えを組にして AI に渡す)
+    const extras = withExtra ? EXTRA_IDS.filter((id, i) => followUps?.[i] && answers[id].trim()) : []
+    for (const id of extras) sent.push({ id, text: answers[id].trim() })
+    const includeExtra = extras.length > 0
     setLoading(true)
     try {
       const res = await aiStory({
@@ -72,15 +86,19 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
         condition: orNull(item.condition),
         brand: orNull(item.brand),
         answers: sent,
-        extra_question: includeExtra ? extraQuestion : null,
+        extra_question: extras.includes('extra') ? (followUps?.[0]?.text ?? null) : null,
+        extra_question2: extras.includes('extra2') ? (followUps?.[1]?.text ?? null) : null,
       })
       setResult(res)
       setSentences(res.sentences)
       setActive(null)
       setTooLong(false)
       if (includeExtra) setExtraSent(true)
-      // 追加の質問は 1 回だけ
-      else if (!extraSent && extraQuestion === null && res.follow_up?.text) setExtraQuestion(res.follow_up.text)
+      // 深掘りの質問は 1 回だけ(古いサーバーは follow_up だけを返す)
+      else if (!extraSent && followUps === null) {
+        const ups = res.follow_ups ?? (res.follow_up ? [{ text: res.follow_up.text, source: 'gemini' as const }] : [])
+        if (ups.length > 0) setFollowUps(ups.slice(0, 2))
+      }
     } catch (error) {
       // 答えは消さない(もう一度押せる)
       notifyError(error, '文を作れませんでした')
@@ -111,11 +129,12 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
     setActive(null)
   }
 
-  const answerField = (id: StoryQuestionId, label: string, question?: string) => (
+  const answerField = (id: StoryQuestionId, label: string, question?: string, placeholder?: string) => (
     <div key={id} className="assist-answer" data-highlight={highlighted.has(id)}>
       <Textarea
         label={label}
         description={question}
+        placeholder={placeholder}
         autosize
         minRows={2}
         maxRows={6}
@@ -123,6 +142,11 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
         value={answers[id]}
         onChange={(event) => setAnswer(id, event.currentTarget.value)}
       />
+      {canSpeak && (
+        <div className="assist-voice">
+          <VoiceInputButton target={label} onText={(text) => appendSpoken(id, text)} disabled={loading} />
+        </div>
+      )}
     </div>
   )
 
@@ -131,20 +155,43 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
       <Text size="sm">
         答えた内容だけを使って、AI が紹介文にします。金額や連絡先は書かないでください(書いても文には入りません)
       </Text>
+      {canSpeak ? (
+        <Text size="xs" c="dimmed">
+          「話して入力」を押すと、話した言葉が答え欄に入ります。音声はこのアプリに送らず、保存もしません(文字にする処理はブラウザが行います)
+        </Text>
+      ) : (
+        <Text size="xs" c="dimmed" role="note">
+          このブラウザは音声入力に対応していないため、文字で入力してください(Chrome・Safari では話して入力できます)
+        </Text>
+      )}
 
-      {STORY_QUESTIONS.map((q) => answerField(q.id, q.label, q.question))}
+      <Paper withBorder p="xs" radius="md" className="assist-hint" aria-label="この品で書くと伝わること">
+        <Text size="sm">
+          <Text span fw={600}>
+            {hint.name}なら
+          </Text>
+          :「{hint.ask}」のような、使った人にしかわからないことを書くと伝わります
+        </Text>
+      </Paper>
 
-      {extraQuestion !== null && (
-        <Stack gap={6}>
-          {answerField('extra', `AI からもう1問:${extraQuestion}`)}
+      {STORY_QUESTIONS.map((q) => answerField(q.id, q.label, q.question, hint.examples[q.id]))}
+
+      {followUps !== null && (
+        <Stack gap={6} role="group" aria-label="深掘りの質問">
+          <Group gap="xs">
+            <Text size="sm" fw={600}>
+              {followUps.some((f) => f.source === 'gemini') ? 'AI が答えを読んで、もう少し聞きたいこと' : 'もう少し聞かせてください'}
+            </Text>
+            {followUps.every((f) => f.source === 'template') && (
+              <Badge variant="light" color="gray" size="sm" radius="sm">
+                定型の質問
+              </Badge>
+            )}
+          </Group>
+          {followUps.map((f, i) => answerField(EXTRA_IDS[i], `深掘り${i + 1}:${f.text}`))}
           {!extraSent && (
             <Group>
-              <Button
-                variant="light"
-                size="xs"
-                disabled={!answers.extra.trim() || loading}
-                onClick={() => generate(true)}
-              >
+              <Button variant="light" size="xs" disabled={!extraFilled || loading} onClick={() => generate(true)}>
                 答えを足してもう一度まとめる
               </Button>
             </Group>
@@ -276,7 +323,7 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
   )
 }
 
-/** 決まった 4 問に答えると、AI が答えだけを使って紹介文にする。出品者が承認したときだけ説明欄に足す */
+/** 決まった 4 問に答えると、AI が答えだけを使って紹介文にし、答えの言葉を拾った深掘りの質問を 1〜2 個出す。出品者が承認したときだけ説明欄に足す */
 export function StoryInterview({ opened, onClose, ...rest }: StoryInterviewProps) {
   // 一度開いたら中身を残す(閉じても答えと結果が消えないように)。外側を押す・Esc では閉じない
   const [started, setStarted] = useState(false)
