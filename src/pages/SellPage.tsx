@@ -122,6 +122,9 @@ export function SellPage() {
   const prohibitedRef = useRef<HTMLDivElement>(null)
   const priceRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLInputElement>(null)
+  /** 今の写真の id。読み取りの結果が返ったときに、まだ同じ写真かを確かめる */
+  const currentPhotoId = useRef<string | null>(null)
+  const priceSeq = useRef(0)
 
   // 出品禁止の理由が出たら、見える位置まで動かして読み上げ位置も合わせる
   useEffect(() => {
@@ -209,8 +212,11 @@ export function SellPage() {
     if (!input) return
     setPricing(true)
     if (scroll) priceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const seq = ++priceSeq.current
     try {
-      setEstimate(await aiPrice(input))
+      const res = await aiPrice(input)
+      // 続けて聞いたときは、最後に聞いた分だけを出す(遅れて返った古い目安で上書きしない)
+      if (seq === priceSeq.current) setEstimate(res)
     } catch (error) {
       notifyError(error, '価格の目安を取得できませんでした')
     } finally {
@@ -231,6 +237,8 @@ export function SellPage() {
     let ready = false
     try {
       const res = await aiDescribeImage(target.id)
+      // 待つ間に写真を変えた・外したら、古い写真の結果は使わない(新しい写真の結果と混ざらないように)
+      if (currentPhotoId.current !== target.id) return
       const before = photoValues()
       const filled: PhotoField[] = []
       const pending: Partial<PhotoValues> = {}
@@ -250,13 +258,13 @@ export function SellPage() {
       }
       setPhotoFill({ source: res.source, filled, pending, before })
       const now = form.getValues()
-      ready = res.source === 'gemini' && filled.length > 0 && AI_FIELDS.every((field) => now[field].trim() !== '')
+      ready = res.source === 'gemini' && AI_FIELDS.every((field) => now[field].trim() !== '')
     } catch (error) {
-      notifyError(error, '写真を読み取れませんでした')
+      if (currentPhotoId.current === target.id) notifyError(error, '写真を読み取れませんでした')
     } finally {
-      setReadingPhoto(false)
+      if (currentPhotoId.current === target.id) setReadingPhoto(false)
     }
-    if (thenPrice && ready) await askPrice()
+    if (thenPrice && ready && currentPhotoId.current === target.id) await askPrice()
   }
 
   /** そのままにしていた項目も、AI の案で書きかえる */
@@ -311,6 +319,8 @@ export function SellPage() {
   }
 
   const changePhoto = (next: UploadedImage | null) => {
+    currentPhotoId.current = next?.id ?? null
+    setReadingPhoto(false)
     setPhoto(next)
     // 別の写真になったら、前の写真の読み取り結果の表示は消す(入力した内容は残す)
     setPhotoFill(null)

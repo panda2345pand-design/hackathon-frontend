@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { StoryResponse } from '../api/assist'
 import { jsonResponse, mockFetch, renderPage } from '../test/helpers'
@@ -329,5 +330,39 @@ describe('StoryInterview', () => {
     renderInterview()
     expect(await screen.findByText(/このブラウザは音声入力に対応していないため/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /話して入力/ })).not.toBeInTheDocument()
+  })
+
+  it('話している途中で窓を閉じたら、聞き取りを止める', async () => {
+    const user = userEvent.setup()
+    const stopped: string[] = []
+    class FakeRecognition {
+      lang = ''
+      interimResults = true
+      continuous = true
+      maxAlternatives = 0
+      onresult: ((event: unknown) => void) | null = null
+      onerror: ((event: unknown) => void) | null = null
+      onend: (() => void) | null = null
+      start() {}
+      stop() {
+        stopped.push(this.lang)
+        this.onend?.()
+      }
+    }
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
+    try {
+      mockFetch({})
+      function Harness() {
+        const [opened, setOpened] = useState(true)
+        return <StoryInterview opened={opened} onClose={() => setOpened(false)} item={ITEM} description="" onApply={vi.fn()} />
+      }
+      renderPage(<Harness />)
+      await user.click(await screen.findByRole('button', { name: '入手のきっかけを話して入力する' }))
+      expect(stopped).toHaveLength(0)
+      await user.click(screen.getByRole('button', { name: 'キャンセル' }))
+      await waitFor(() => expect(stopped).toEqual(['ja-JP']))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

@@ -9,22 +9,29 @@ interface VoiceInputButtonProps {
   /** 聞き取った文。呼び出し側が答え欄の後ろに足す */
   onText: (text: string) => void
   disabled?: boolean
+  /** false になったら聞き取りを止める(窓を閉じたとき。窓の中身は閉じても残るため、外れたときの後始末だけでは止まらない) */
+  active?: boolean
 }
 
 /** 押して話すと、答え欄に文字が入る。使えないブラウザでは呼び出し側がこの部品を出さない */
-export function VoiceInputButton({ target, onText, disabled }: VoiceInputButtonProps) {
+export function VoiceInputButton({ target, onText, disabled, active = true }: VoiceInputButtonProps) {
   const recRef = useRef<SpeechRecognitionLike | null>(null)
   const [listening, setListening] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // 閉じたら聞き取りも止める
+  // 部品が外れたら聞き取りも止める
   useEffect(() => () => recRef.current?.stop(), [])
+  // 窓を閉じたら止める
+  useEffect(() => {
+    if (!active) recRef.current?.stop()
+  }, [active])
 
   const toggle = () => {
     if (listening) {
       recRef.current?.stop()
       return
     }
+    recRef.current?.stop() // 前の聞き取りが残っていれば止めてから始める
     const rec = createJaRecognition()
     if (!rec) {
       setError('このブラウザは音声入力に対応していません')

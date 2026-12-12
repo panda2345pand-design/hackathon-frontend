@@ -46,7 +46,7 @@ const EXTRA_IDS = ['extra', 'extra2'] as const
 
 const orNull = (value: string) => value.trim() || null
 
-function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterviewProps, 'opened'>) {
+function InterviewBody({ opened, onClose, item, description, onApply }: StoryInterviewProps) {
   // 答えはこの画面の中だけに持つ(ブラウザの保存領域には残さない)
   const [answers, setAnswers] = useState<Answers>(EMPTY_ANSWERS)
   // 深掘りの質問(最初の返事の follow_ups。1 回だけ)
@@ -144,7 +144,12 @@ function InterviewBody({ onClose, item, description, onApply }: Omit<StoryInterv
       />
       {canSpeak && (
         <div className="assist-voice">
-          <VoiceInputButton target={label} onText={(text) => appendSpoken(id, text)} disabled={loading} />
+          <VoiceInputButton
+            target={label}
+            onText={(text) => appendSpoken(id, text)}
+            disabled={loading}
+            active={opened}
+          />
         </div>
       )}
     </div>
@@ -343,7 +348,7 @@ export function StoryInterview({ opened, onClose, ...rest }: StoryInterviewProps
       closeOnEscape={false}
       closeButtonProps={{ 'aria-label': '閉じる' }}
     >
-      {started && <InterviewBody onClose={onClose} {...rest} />}
+      {started && <InterviewBody opened={opened} onClose={onClose} {...rest} />}
     </Modal>
   )
 }

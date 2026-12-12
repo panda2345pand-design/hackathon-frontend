@@ -448,6 +448,55 @@ describe('SellPage(写真)', () => {
     ])
   })
 
+  it('写真を続けて変えたら、前の写真の読み取りが遅れて返っても使わない(新しい写真の結果と混ぜない)', async () => {
+    const user = userEvent.setup()
+    let releaseFirst: (r: Response) => void = () => {}
+    let uploads = 0
+    let reads = 0
+    mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /images': () => {
+        uploads += 1
+        return jsonResponse(201, { ...UPLOADED, id: `img${uploads}`, url: `https://api.example/images/img${uploads}` })
+      },
+      'POST /ai/describe-image': () => {
+        reads += 1
+        if (reads === 1) return new Promise<Response>((resolve) => (releaseFirst = resolve)) as unknown as Response
+        return jsonResponse(200, { title: '2 枚目の品', category: null, condition: null, brand: null, description: null, source: 'gemini' })
+      },
+    })
+    renderSell()
+
+    await choosePhoto(user)
+    await user.upload(screen.getByLabelText('商品の写真'), PHOTO)
+    expect(await screen.findByText(/写真から「商品名」を入力しました/)).toBeInTheDocument()
+    releaseFirst(jsonResponse(200, FROM_PHOTO))
+    await new Promise((r) => setTimeout(r, 50))
+
+    expect(screen.getByLabelText(/商品名/)).toHaveValue('2 枚目の品')
+    expect(screen.getByLabelText(/ブランド/)).toHaveValue('')
+    expect(screen.getByLabelText(/商品の説明/)).toHaveValue('')
+  })
+
+  it('商品名・カテゴリ・状態をもう入れてあっても、写真を選べば価格の目安を出す', async () => {
+    const user = userEvent.setup()
+    const { calls } = mockFetch({
+      'GET /categories': () => jsonResponse(200, CATEGORIES),
+      'POST /images': () => jsonResponse(201, UPLOADED),
+      'POST /ai/describe-image': () => jsonResponse(200, FROM_PHOTO),
+      'POST /ai/price': () => jsonResponse(200, ESTIMATE),
+    })
+    renderSell()
+    await screen.findByRole('option', { name: '家電' })
+    await user.type(screen.getByLabelText(/商品名/), 'ナイキ ランニングシューズ')
+    await user.selectOptions(screen.getByLabelText(/カテゴリ/), '家電')
+    await user.selectOptions(screen.getByLabelText(/状態/), '目立った傷なし')
+    await choosePhoto(user)
+
+    expect(await screen.findByRole('button', { name: 'この価格を使う' })).toBeInTheDocument()
+    expect(calls.filter((c) => c.key === 'POST /ai/price')).toHaveLength(1)
+  })
+
   it('値が null の項目や、選択肢に無いカテゴリは入れない', async () => {
     const user = userEvent.setup()
     mockFetch({
