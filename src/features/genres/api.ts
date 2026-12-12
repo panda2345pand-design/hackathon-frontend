@@ -27,6 +27,8 @@ export interface LimitedFeature {
   sources: { title: string; uri: string }[]
   /** 流行の特集で、Gemini が実際に Google で検索した言葉 */
   queries?: string[]
+  /** Google 検索の根拠づけで返る「検索の候補」の HTML(Google の決まりで回答と一緒に出す) */
+  search_entry_html?: string | null
   /** 流行を調べた日時(季節の特集は null) */
   researched_at: string | null
   count?: number

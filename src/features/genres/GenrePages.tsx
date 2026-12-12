@@ -23,7 +23,7 @@ function ReasonGrid({ items }: { items: GenreItem[] }) {
   return (
     <SimpleGrid cols={COLS} spacing={{ base: 'sm', sm: 'md' }} verticalSpacing={{ base: 'md', sm: 'lg' }}>
       {items.map((item) => (
-        <div key={item.id}>
+        <div key={item.id} className="genre-cell">
           <ItemCard item={item} />
           <p className="genre-reason">分けた根拠:{reasonText(item.genre_reason)}</p>
         </div>
@@ -155,7 +155,7 @@ export function GenrePage() {
         </header>
         <GenreSwitcher current={genre.slug} />
         <Text size="xs" c="dimmed" className="genre-surface">
-          分け方:出品者が書いた商品名・説明とカテゴリに、このジャンルの言葉が出てくる商品を集めています(AI は使わず、毎回同じ規則で分けます)。1 つの商品が複数の特集に入ることがあります。
+          分け方:出品者が書いた商品名・説明に、このジャンルの言葉が出てくる商品を集めています。色やお菓子の名前のように外れやすい言葉は、服・おもちゃなど合うカテゴリの商品のときだけ数えます(AI は使わず、毎回同じ規則で分けます)。1 つの商品が複数の特集に入ることがあります。
         </Text>
         <section aria-label={`${genre.name}の商品`}>
           <ItemsSection
@@ -181,9 +181,14 @@ function FeatureBasis({ feature }: { feature: LimitedFeature }) {
         {feature.basis}
         {researched && `(調べた日時 ${researched})`}
       </Text>
-      {feature.kind === 'trend' && (
+      {feature.kind === 'trend' && feature.sources.length > 0 && (
         <Text size="xs" c="dimmed" mt={2}>
-          説明の文は AI が検索結果をまとめたものです。正確さは出典でお確かめください。
+          説明の文は、AI が下の出典の記事をもとにまとめたものです。
+        </Text>
+      )}
+      {feature.kind === 'trend' && feature.sources.length === 0 && (
+        <Text size="xs" c="dimmed" mt={2}>
+          この流行は出典(記事の URL)が取れませんでした。そのため、なぜ話題かの説明は出していません。
         </Text>
       )}
       {feature.sources.length > 0 && (
@@ -216,6 +221,16 @@ function FeatureBasis({ feature }: { feature: LimitedFeature }) {
       <Text size="xs" c="dimmed" mt={6}>
         集めた言葉:{feature.words.join('・')}
       </Text>
+      {feature.search_entry_html && (
+        // Google 検索の根拠づけの決まりで、Gemini が返す「検索の候補」をそのまま出す。
+        // 外から来た HTML なので、スクリプトを動かさない枠(sandbox)に入れ、リンクは新しいタブで開く
+        <iframe
+          title="Google 検索の候補"
+          className="search-entry"
+          sandbox="allow-popups allow-popups-to-escape-sandbox"
+          srcDoc={`<base target="_blank">${feature.search_entry_html}`}
+        />
+      )}
     </Box>
   )
 }
@@ -266,6 +281,12 @@ export function FeaturePage() {
           />
         ) : (
           <section aria-label="特集の商品">
+            {feature && (
+              <Text size="sm" c="dimmed" mb="xs">
+                上の「集めた言葉」が商品名か説明に入っている出品です。
+                {feature.kind === 'trend' && '流行している品そのものとは限りません(各商品の下の根拠をご覧ください)。'}
+              </Text>
+            )}
             <ItemsSection
               key={id}
               state={state}

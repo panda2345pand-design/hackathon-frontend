@@ -532,3 +532,23 @@
     scroll-snap-align: start;
   }
 }
+
+/* Google 検索の候補(Gemini が返す HTML)の枠 */
+.search-entry {
+  display: block;
+  width: 100%;
+  height: 64px;
+  margin-top: 8px;
+  border: 0;
+  background: transparent;
+}
+
+/* カードと根拠の文を縦に並べる。カードは h="100%" なので、そのままだと根拠の文が次の行のカードの下に隠れる */
+.genre-cell {
+  display: flex;
+  flex-direction: column;
+}
+.genre-cell > .item-card {
+  height: auto;
+  flex: 1;
+}

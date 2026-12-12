@@ -97,7 +97,25 @@ describe('ジャンル特集', () => {
     expect(screen.getByRole('link', { name: '出典:例のページ' })).toHaveAttribute('href', 'https://example.com/a')
     expect(screen.getByRole('link', { name: 'フィルムカメラ 流行' })).toBeInTheDocument()
     expect(screen.getByText(/調べた日時 2026-12-12 14:33/)).toBeInTheDocument()
+    expect(screen.getByText(/下の出典の記事をもとに/)).toBeInTheDocument()
     expect(screen.getByText('まだこの特集に合う出品がありません')).toBeInTheDocument()
+  })
+
+  it('流行の特集:出典が取れなかった回は、説明の文を出さずに「出典が取れませんでした」と書く', async () => {
+    const unsourced = { ...TREND, lead: '', sources: [], search_entry_html: '<div>候補</div>' }
+    mockFetch({ 'GET /features/trend-20261212-0/items': () => jsonResponse(200, { items: [], total: 0, feature: unsourced }) })
+    renderPage(
+      <Routes>
+        <Route path="/features/:id" element={<FeaturePage />} />
+      </Routes>,
+      '/features/trend-20261212-0',
+    )
+    expect(await screen.findByText(/出典\(記事の URL\)が取れませんでした/)).toBeInTheDocument()
+    expect(screen.queryByText('若い人のあいだで話題')).not.toBeInTheDocument()
+    expect(screen.queryByText(/下の出典の記事をもとに/)).not.toBeInTheDocument()
+    // Google 検索の候補は、スクリプトを動かさない枠に入れて出す
+    const frame = screen.getByTitle('Google 検索の候補')
+    expect(frame).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox')
   })
 
   it('期間が終わった特集を開くと「終了しました」', async () => {
